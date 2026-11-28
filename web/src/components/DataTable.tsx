@@ -113,7 +113,7 @@ export function DataTable<T>({ id, caption, columns, rows, rowKey, rowStyle, lea
 
   return (
     <Table.ScrollContainer minWidth={480} className={classes.scroll}>
-      <Table stickyHeader highlightOnHover verticalSpacing={6} horizontalSpacing="sm" fz="sm" className={classes.table}>
+      <Table stickyHeader highlightOnHover className={classes.table}>
         <VisuallyHidden component="caption">{caption}</VisuallyHidden>
         <Table.Thead>
           <Table.Tr>
@@ -132,13 +132,13 @@ export function DataTable<T>({ id, caption, columns, rows, rowKey, rowStyle, lea
                   aria-sort={active ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
                 >
                   {c.sortValue ? (
-                    <UnstyledButton onClick={() => toggleSort(c.key)} className={classes.sortBtn} fz="xs" fw={600}>
+                    <UnstyledButton onClick={() => toggleSort(c.key)} className={classes.sortBtn}>
                       {c.label}
                       {active ? (
                         sort.dir === 1 ? (
-                          <IconSortAscending size={14} aria-hidden />
+                          <IconSortAscending size={12} aria-hidden />
                         ) : (
-                          <IconSortDescending size={14} aria-hidden />
+                          <IconSortDescending size={12} aria-hidden />
                         )
                       ) : (
                         <IconArrowsSort size={13} aria-hidden className={classes.sortIdle} />

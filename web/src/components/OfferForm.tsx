@@ -2,6 +2,7 @@ import { Alert, NativeSelect, NumberInput, SimpleGrid, Stack, Table, Text, Texta
 import { useRef, useState } from 'react';
 import { calculateOffer, defaultPayment, offerLines, type OfferLanguage, type OfferNumbers } from '../domain/offer';
 import { CompanyFormDialog } from './CompanyFormDialog';
+import classes from './DocumentTools.module.css';
 import './offerDocument.css';
 import printStyles from './offerDocument.css?inline';
 
@@ -94,110 +95,149 @@ export function OfferForm({ seed, onClose }: { seed: OfferSeed; onClose: () => v
       title="Οικονομική προσφορά"
       submitLabel="PDF / Εκτύπωση"
       pending={printing}
+      wide
       onClose={onClose}
       onSubmit={(event) => {
         event.preventDefault();
         void print();
       }}
     >
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        <NativeSelect
-          label="Γλώσσα"
-          data={[
-            { value: 'el', label: 'Ελληνικά' },
-            { value: 'en', label: 'English' },
-          ]}
-          value={prefs.language}
-          onChange={(event) => setPrefs({ ...prefs, language: event.currentTarget.value === 'en' ? 'en' : 'el' })}
-        />
-        <NumberInput
-          label="Ισχύς προσφοράς (ημέρες)"
-          min={1}
-          allowDecimal={false}
-          value={prefs.valid}
-          onChange={(valid) => setPrefs({ ...prefs, valid })}
-        />
-      </SimpleGrid>
-      <TextInput
-        label="Επωνυμία εταιρείας"
-        data-autofocus
-        required
-        value={company}
-        onChange={(event) => setCompany(event.currentTarget.value)}
-      />
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        <TextInput label="Hall" value={hall} onChange={(event) => setHall(event.currentTarget.value)} />
-        <TextInput label="Stand" value={stand} onChange={(event) => setStand(event.currentTarget.value)} />
-      </SimpleGrid>
-      <Table.ScrollContainer minWidth={460}>
-        <Table>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Περιγραφή</Table.Th>
-              <Table.Th>Τιμή</Table.Th>
-              <Table.Th>Ποσότητα</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {offerLines.map(([key, , unit, label, english]) => (
-              <Table.Tr key={key}>
-                <Table.Td>{en ? english : label}</Table.Td>
-                <Table.Td>
-                  <NumberInput
-                    aria-label={`Τιμή: ${label}`}
-                    min={0}
-                    prefix="€ "
-                    value={prefs.prices[key]}
-                    onChange={(value) => setPrefs({ ...prefs, prices: { ...prefs.prices, [key]: value } })}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <NumberInput
-                    aria-label={`Ποσότητα: ${label}`}
-                    min={0}
-                    suffix={` ${unit}`}
-                    value={quantities[key] ?? ''}
-                    onChange={(value) => setQuantities({ ...quantities, [key]: value })}
-                  />
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        <NumberInput label="Έκπτωση χώρου (%)" min={0} max={100} value={discount} onChange={setDiscount} />
-        <NumberInput label="Επιπλέον έκπτωση (%)" min={0} max={100} value={extraDiscount} onChange={setExtraDiscount} />
-        <NumberInput
-          label="Τέλος εγγραφής (€)"
-          min={0}
-          value={prefs.registration}
-          onChange={(registration) => setPrefs({ ...prefs, registration })}
-        />
-        <NumberInput
-          label="ΦΠΑ (%)"
-          min={0}
-          max={100}
-          value={prefs.vat}
-          onChange={(vat) => setPrefs({ ...prefs, vat })}
-        />
-      </SimpleGrid>
-      <Textarea
-        label="Τρόπος πληρωμής"
-        minRows={3}
-        autosize
-        value={prefs.payment[prefs.language] ?? ''}
-        onChange={(event) =>
-          setPrefs({ ...prefs, payment: { ...prefs.payment, [prefs.language]: event.currentTarget.value } })
-        }
-      />
-      <Textarea
-        label="Τραπεζικά στοιχεία για αυτό το PDF (προαιρετικά)"
-        minRows={2}
-        autosize
-        value={banks}
-        onChange={(event) => setBanks(event.currentTarget.value)}
-      />
+      <div className={classes.offerGrid}>
+        <Stack gap="xs">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+            <NativeSelect
+              label="Γλώσσα"
+              data={[
+                { value: 'el', label: 'Ελληνικά' },
+                { value: 'en', label: 'English' },
+              ]}
+              value={prefs.language}
+              onChange={(event) => setPrefs({ ...prefs, language: event.currentTarget.value === 'en' ? 'en' : 'el' })}
+            />
+            <NumberInput
+              label="Ισχύς προσφοράς (ημέρες)"
+              min={1}
+              allowDecimal={false}
+              value={prefs.valid}
+              onChange={(valid) => setPrefs({ ...prefs, valid })}
+            />
+          </SimpleGrid>
+          <TextInput
+            label="Επωνυμία εταιρείας"
+            data-autofocus
+            required
+            value={company}
+            onChange={(event) => setCompany(event.currentTarget.value)}
+          />
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+            <TextInput label="Hall" value={hall} onChange={(event) => setHall(event.currentTarget.value)} />
+            <TextInput label="Stand" value={stand} onChange={(event) => setStand(event.currentTarget.value)} />
+          </SimpleGrid>
+          <Table.ScrollContainer minWidth={460}>
+            <Table className={classes.offerTable}>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Περιγραφή</Table.Th>
+                  <Table.Th>Τιμή</Table.Th>
+                  <Table.Th>Ποσότητα</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {offerLines.map(([key, , unit, label, english]) => (
+                  <Table.Tr key={key}>
+                    <Table.Td>{en ? english : label}</Table.Td>
+                    <Table.Td>
+                      <NumberInput
+                        aria-label={`Τιμή: ${label}`}
+                        min={0}
+                        prefix="€ "
+                        value={prefs.prices[key]}
+                        onChange={(value) => setPrefs({ ...prefs, prices: { ...prefs.prices, [key]: value } })}
+                      />
+                    </Table.Td>
+                    <Table.Td>
+                      <NumberInput
+                        aria-label={`Ποσότητα: ${label}`}
+                        min={0}
+                        suffix={` ${unit}`}
+                        value={quantities[key] ?? ''}
+                        onChange={(value) => setQuantities({ ...quantities, [key]: value })}
+                      />
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+            <NumberInput label="Έκπτωση χώρου (%)" min={0} max={100} value={discount} onChange={setDiscount} />
+            <NumberInput
+              label="Επιπλέον έκπτωση (%)"
+              min={0}
+              max={100}
+              value={extraDiscount}
+              onChange={setExtraDiscount}
+            />
+            <NumberInput
+              label="Τέλος εγγραφής (€)"
+              min={0}
+              value={prefs.registration}
+              onChange={(registration) => setPrefs({ ...prefs, registration })}
+            />
+            <NumberInput
+              label="ΦΠΑ (%)"
+              min={0}
+              max={100}
+              value={prefs.vat}
+              onChange={(vat) => setPrefs({ ...prefs, vat })}
+            />
+          </SimpleGrid>
+          <Textarea
+            label="Τρόπος πληρωμής"
+            minRows={3}
+            autosize
+            value={prefs.payment[prefs.language] ?? ''}
+            onChange={(event) =>
+              setPrefs({ ...prefs, payment: { ...prefs.payment, [prefs.language]: event.currentTarget.value } })
+            }
+          />
+          <Textarea
+            label="Τραπεζικά στοιχεία για αυτό το PDF (προαιρετικά)"
+            minRows={2}
+            autosize
+            value={banks}
+            onChange={(event) => setBanks(event.currentTarget.value)}
+          />
+        </Stack>
+        <aside className={classes.offerSummary} aria-label="Σύνοψη προσφοράς">
+          <div>
+            <span>Χώρος</span>
+            <strong>{money(totals.space)}</strong>
+          </div>
+          <div>
+            <span>Έκπτωση χώρου</span>
+            <strong>{money(-totals.discount)}</strong>
+          </div>
+          {totals.extraDiscount > 0 && (
+            <div>
+              <span>Επιπλέον έκπτωση</span>
+              <strong>{money(-totals.extraDiscount)}</strong>
+            </div>
+          )}
+          <div>
+            <span>Σύνολο χωρίς ΦΠΑ</span>
+            <strong>{money(totals.total)}</strong>
+          </div>
+          <div>
+            <span>ΦΠΑ</span>
+            <strong>{money(totals.vat)}</strong>
+          </div>
+          <div className={classes.offerTotal}>
+            <span>Τελικό σύνολο</span>
+            <strong>{money(totals.final)}</strong>
+          </div>
+        </aside>
+      </div>
       <Stack gap={4}>
         <Text size="sm" fw={600}>
           Προεπισκόπηση PDF

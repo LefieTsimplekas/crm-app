@@ -1,4 +1,4 @@
-import { Anchor, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { NativeSelect, TextInput, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { DataTable, type Column } from '../components/DataTable';
 import { Empty, ErrorView, Loading } from '../components/StateViews';
@@ -6,6 +6,7 @@ import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
 import { formatDay, norm } from '../domain/text';
+import classes from './ListViews.module.css';
 import type { Action } from '../domain/types';
 
 const MAX_VISIBLE_ACTIONS = 600;
@@ -19,9 +20,9 @@ const textColumn = (label: string, get: (action: Action) => string): Column<Acti
 
 export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) => void }) {
   const { state, error, data, derived } = useData();
-  const [year, setYear] = useState<string | null>(null);
-  const [handler, setHandler] = useState<string | null>(null);
-  const [type, setType] = useState<string | null>(null);
+  const [year, setYear] = useState('');
+  const [handler, setHandler] = useState('');
+  const [type, setType] = useState('');
   const [search, setSearch] = useState('');
 
   if (state === 'loading' || state === 'idle') return <Loading />;
@@ -61,9 +62,9 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
       render: (action) => {
         const open = companyAction(action);
         return open ? (
-          <Anchor component="button" type="button" ta="left" fw={600} onClick={open}>
+          <UnstyledButton className={classes.companyName} onClick={open}>
             {action.companyName}
-          </Anchor>
+          </UnstyledButton>
         ) : (
           action.companyName
         );
@@ -80,47 +81,45 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
     {
       ...textColumn('Περιγραφή', (action) => action.description),
       minWidth: 220,
-      render: (action) => (
-        <Text style={{ whiteSpace: 'pre-wrap' }} size="sm">
-          {action.description}
-        </Text>
-      ),
+      render: (action) => <span style={{ whiteSpace: 'pre-wrap' }}>{action.description}</span>,
     },
     textColumn('Χειριστής', (action) => action.handler),
   ];
 
   return (
-    <Stack gap="md">
-      <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="sm">
-        <Select
+    <div className={classes.view}>
+      <div className={classes.filters}>
+        <NativeSelect
           label="Χρονιά lead"
-          placeholder="Όλες"
-          data={[...years].sort((a, b) => a - b).map(String)}
+          data={[{ value: '', label: 'Όλες' }, ...[...years].sort((a, b) => a - b).map(String)]}
           value={year}
-          onChange={setYear}
-          clearable
+          onChange={(event) => setYear(event.currentTarget.value)}
         />
-        <Select
+        <NativeSelect
           label="Χειριστής"
-          placeholder="Όλοι"
-          data={[...new Set(handlers)]}
+          data={[{ value: '', label: 'Όλοι' }, ...new Set(handlers)]}
           value={handler}
-          onChange={setHandler}
-          clearable
+          onChange={(event) => setHandler(event.currentTarget.value)}
         />
-        <Select label="Τύπος" placeholder="Όλοι" data={[...new Set(types)]} value={type} onChange={setType} clearable />
+        <NativeSelect
+          label="Τύπος"
+          data={[{ value: '', label: 'Όλοι' }, ...new Set(types)]}
+          value={type}
+          onChange={(event) => setType(event.currentTarget.value)}
+        />
         <TextInput
+          className={classes.search}
           label="Αναζήτηση"
           type="search"
           placeholder="εταιρεία, περιγραφή, ημερομηνία…"
           value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
-      </SimpleGrid>
-      <Text size="sm" c="dimmed" aria-live="polite">
-        {actions.length} ενέργειες
-        {actions.length > MAX_VISIBLE_ACTIONS ? ` · Εμφανίζονται οι ${MAX_VISIBLE_ACTIONS} πιο πρόσφατες` : ''}
-      </Text>
+        <span className={classes.count} aria-live="polite">
+          {actions.length} ενέργειες
+          {actions.length > MAX_VISIBLE_ACTIONS ? ` · Εμφανίζονται οι ${MAX_VISIBLE_ACTIONS} πιο πρόσφατες` : ''}
+        </span>
+      </div>
       {actions.length ? (
         <DataTable
           id="his"
@@ -133,6 +132,6 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
       ) : (
         <Empty title="Καμία ενέργεια με αυτά τα φίλτρα." />
       )}
-    </Stack>
+    </div>
   );
 }

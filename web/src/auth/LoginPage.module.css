@@ -1,0 +1,29 @@
+.welcome {
+  max-width: 760px;
+  margin: 6vh auto;
+  padding-inline: 16px;
+}
+
+.title {
+  font-size: 40px;
+  line-height: 1.15;
+  margin-bottom: 10px;
+}
+
+.form {
+  padding: 18px;
+  margin-top: 14px;
+  border-radius: 10px;
+}
+
+@media (max-width: 600px) {
+  .title {
+    font-size: 30px;
+  }
+}
+
+@media (min-width: 901px) {
+  .title {
+    font-size: 32px;
+  }
+}

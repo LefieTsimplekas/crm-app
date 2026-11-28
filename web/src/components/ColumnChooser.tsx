@@ -1,5 +1,5 @@
 import { ActionIcon, Button, Checkbox, Group, Popover, Stack, Text } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconColumns } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 
 interface Props {
   all: string[];
@@ -23,9 +23,7 @@ export function ColumnChooser({ all, selected, fixed, onChange, defaults }: Prop
   return (
     <Popover position="bottom-end" shadow="md" width={300} trapFocus>
       <Popover.Target>
-        <Button variant="default" leftSection={<IconColumns size={16} />}>
-          Στήλες
-        </Button>
+        <Button variant="default">Στήλες</Button>
       </Popover.Target>
       <Popover.Dropdown mah="60vh" style={{ overflowY: 'auto' }}>
         <Text fw={600} size="sm" mb="xs">

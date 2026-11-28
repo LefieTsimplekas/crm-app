@@ -36,3 +36,21 @@
     break-after: avoid;
   }
 }
+
+.report {
+  max-width: 1000px;
+}
+
+.report h2 {
+  font-size: 26px;
+}
+
+.report h3 {
+  font-size: 17px;
+}
+
+@media print {
+  .report {
+    max-width: none;
+  }
+}

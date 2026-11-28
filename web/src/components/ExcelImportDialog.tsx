@@ -33,6 +33,7 @@ import {
 import { handlerParts, norm } from '../domain/text';
 import type { ActionRow, CompanyRow, ContactRow, LeadRow } from '../domain/types';
 import { CompanyFormDialog } from './CompanyFormDialog';
+import classes from './DocumentTools.module.css';
 
 type Candidate = {
   company: string;
@@ -44,6 +45,12 @@ type Candidate = {
 type ImportResult = { company: CompanyRow; lead: LeadRow; contact: ContactRow | null; action: ActionRow | null };
 const skip = 'skip';
 const newCompany = 'new';
+const importSteps = [
+  ['file', 'Αρχείο'],
+  ['mapping', 'Αντιστοίχιση'],
+  ['review', 'Έλεγχος'],
+  ['results', 'Εισαγωγή'],
+] as const;
 
 export function ExcelImportDialog({ onClose }: { onClose: () => void }) {
   const { derived, data } = useData();
@@ -248,18 +255,28 @@ export function ExcelImportDialog({ onClose }: { onClose: () => void }) {
         }[step]
       }
       pending={pending}
+      wide={step === 'review'}
       onClose={onClose}
       onSubmit={(event) => void submit(event)}
     >
+      <ol className={classes.importSteps} aria-label="Βήματα εισαγωγής">
+        {importSteps.map(([id, label], index) => (
+          <li key={id} aria-current={step === id ? 'step' : undefined}>
+            {index + 1}. {label}
+          </li>
+        ))}
+      </ol>
       {step === 'file' && (
-        <FileInput
-          label="Αρχείο .xlsx ή .csv"
-          placeholder="Επιλέξτε αρχείο"
-          accept=".xlsx,.csv"
-          value={file}
-          onChange={setFile}
-          required
-        />
+        <div className={classes.importPicker}>
+          <FileInput
+            label="Αρχείο .xlsx ή .csv"
+            placeholder="Επιλέξτε αρχείο"
+            accept=".xlsx,.csv"
+            value={file}
+            onChange={setFile}
+            required
+          />
+        </div>
       )}
       {step === 'mapping' && (
         <>
