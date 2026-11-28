@@ -1,9 +1,10 @@
 # Leads CRM
 
-Εφαρμογή CRM για τα leads της έκθεσης. Τα δεδομένα αποθηκεύονται στο Supabase (PostgreSQL)· η εφαρμογή είναι μία στατική σελίδα (`index.html`) που φιλοξενείται στο GitHub Pages.
+Εφαρμογή CRM για τα leads της έκθεσης. Τα δεδομένα αποθηκεύονται στο Supabase (PostgreSQL)· η εφαρμογή React φιλοξενείται στο GitHub Pages.
 
 ## Δομή
-- `index.html` – όλη η εφαρμογή (οθόνες, φόρμες, λογική).
+- `web/` – η κύρια εφαρμογή React.
+- `index.html` – η εφεδρική έκδοση HTML.
 - `db/schema.sql` – οι πίνακες της βάσης και οι κανόνες πρόσβασης (χωρίς δεδομένα).
 - `manifest.webmanifest`, `sw.js`, `icons/` – για την εγκατάσταση ως εφαρμογή.
 
@@ -17,11 +18,11 @@
 - Εγκατάσταση ως εφαρμογή (PWA) σε υπολογιστή και κινητό.
 
 ## Ασφάλεια
-Το κλειδί μέσα στο `index.html` είναι το *publishable* κλειδί του Supabase, που προορίζεται για δημόσιες σελίδες. Τα δεδομένα τα βλέπουν μόνο συνδεδεμένοι χρήστες (Row Level Security). Νέοι χρήστες προστίθενται από το Supabase → Authentication → Users → Add user.
+Το κλειδί του Supabase στον κώδικα του browser είναι το *publishable* κλειδί του Supabase, που προορίζεται για δημόσιες σελίδες. Τα δεδομένα τα βλέπουν μόνο συνδεδεμένοι χρήστες (Row Level Security). Νέοι χρήστες προστίθενται από το Supabase → Authentication → Users → Add user.
 
-## Νέα έκδοση (React) – φάκελος `web/`
+## React – φάκελος `web/`
 
-Η νέα έκδοση χτίζεται δίπλα στην τωρινή και δημοσιεύεται στο `/crm-app/next/` με την **ίδια βάση**. Όταν ολοκληρωθεί, θα πάρει τη θέση της τωρινής.
+Η React δημοσιεύεται στο `/crm-app/`. Οι σύνδεσμοι προς `/crm-app/next/` ανακατευθύνονται στην κύρια διεύθυνση, κρατώντας τυχόν φίλτρα στη διεύθυνση και την καρτέλα που δείχνει το hash. Το `/crm-app/legacy/` ανοίγει την παλιά εφαρμογή με την ίδια βάση Supabase.
 
 - **Εργαλεία:** React 19 + TypeScript (strict) + Vite, Mantine 9 (UI και styling), Supabase JS, Vitest, ESLint, Prettier.
 - **Δομή:**
@@ -31,7 +32,7 @@
   - `src/pages/` – οθόνες
   - `src/theme.ts` – design tokens (χρώματα, γραμματοσειρές, αποστάσεις, στρογγυλοποιήσεις)
 - **Εντολές** (μέσα στο `web/`): `npm ci`, `npm run dev`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm test`, `npm run build`.
-- **Δημοσίευση:** `.github/workflows/pages.yml` – σε κάθε push στο `main` τρέχουν έλεγχοι και tests, χτίζεται η νέα έκδοση και δημοσιεύονται και οι δύο. Απαιτεί Settings → Pages → Source = «GitHub Actions».
+- **Δημοσίευση:** `.github/workflows/pages.yml` – σε κάθε push στο `main` τρέχουν έλεγχοι και tests, χτίζεται η React και η `.github/scripts/assemble-pages.sh` συναρμολογεί τη React, την ανακατεύθυνση και την εφεδρική έκδοση. Απαιτεί Settings → Pages → Source = «GitHub Actions».
 
 ### Κανόνες React και UI
 - TypeScript με strict mode.

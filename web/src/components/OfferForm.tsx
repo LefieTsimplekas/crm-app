@@ -245,7 +245,10 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
           Προεπισκόπηση PDF
         </Text>
         <article className="crm-offer-document" lang={prefs.language} ref={documentRef}>
-          <img src={new URL('../img/logo-offer.jpg', window.location.href).href} alt="FGEnergy" />
+          <img
+            src={new URL(`${import.meta.env.BASE_URL}img/logo-offer.jpg`, window.location.href).href}
+            alt="FGEnergy"
+          />
           <h1>{title}</h1>
           <p>
             <strong>{company}</strong> · {new Date().toLocaleDateString(lang)}

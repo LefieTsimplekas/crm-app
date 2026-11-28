@@ -1,12 +1,23 @@
-// Leads CRM – service worker: πάντα η πιο πρόσφατη έκδοση από το δίκτυο· αντίγραφο μόνο αν δεν υπάρχει σύνδεση.
-const CACHE = "leads-crm-v1";
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", e => {
-  const req = e.request, url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== self.location.origin) return;   // Supabase, CDN κ.λπ. περνούν κανονικά
-  e.respondWith(fetch(req).then(res => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-    return res;
-  }).catch(() => caches.match(req).then(r => r || caches.match("./"))));
+// Η εφεδρική έκδοση HTML αποθηκεύει μόνο πόρους μέσα στο δικό της scope.
+const scope = new URL(self.registration.scope);
+const cacheName = 'leads-crm-html-v2:' + scope.pathname;
+self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+
+  event.respondWith(
+    caches.open(cacheName).then(async (cache) => {
+      try {
+        const response = await fetch(request);
+        if (response.ok && !response.redirected) await cache.put(request, response.clone()).catch(() => undefined);
+        return response;
+      } catch {
+        return (await cache.match(request)) ?? Response.error();
+      }
+    }),
+  );
 });

@@ -1,9 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
-// Η νέα έκδοση δημοσιεύεται στο /crm-app/next/ μέχρι να αντικαταστήσει την παλιά.
+// Η κύρια έκδοση στο GitHub Pages.
 export default defineConfig({
-  base: process.env.VITE_BASE ?? '/crm-app/next/',
+  base: process.env.VITE_BASE ?? '/crm-app/',
   plugins: [react()],
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });
