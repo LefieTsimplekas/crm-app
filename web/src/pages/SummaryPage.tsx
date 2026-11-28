@@ -1,4 +1,4 @@
-import { Group, NativeSelect, Paper, Progress, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Group, NativeSelect, Paper, Progress, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { DataTable, type Column } from '../components/DataTable';
 import { labelColumn, numberColumn } from '../components/metricColumns';
@@ -8,6 +8,7 @@ import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
 import { summarize, type SourceGrouping } from '../domain/summary';
+import classes from './ListViews.module.css';
 
 const metricLabels = {
   total: 'Σύνολο leads',
@@ -71,33 +72,35 @@ export function SummaryPage() {
     ...numberColumn(key, label, (row) => row[key]),
     render: (row) => {
       const value = row[key];
-      return value === null ? '–' : row.key === 'conversion' ? `${value}%` : value;
+      const display = value === null ? '–' : row.key === 'conversion' ? `${value}%` : value;
+      return key === 'current' ? <strong>{display}</strong> : <span className={classes.count}>{display}</span>;
     },
   });
 
   return (
-    <Stack gap="md">
-      <Group>
+    <div className={classes.view}>
+      <div className={classes.filters}>
         <NativeSelect
           label="Χρονιά"
           data={[...years].sort((a, b) => a - b).map(String)}
           value={year}
           onChange={(event) => setYear(Number(event.currentTarget.value))}
         />
-      </Group>
-      <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="sm">
+      </div>
+      <div className={classes.kpis}>
         {kpis.map(({ label, value }) => (
-          <Paper key={label} withBorder p="sm">
-            <Text fz="xl" fw={700} ff="heading">
+          <Paper key={label} withBorder className={classes.kpi}>
+            <strong
+              className={classes.kpiValue}
+              data-positive={label === 'Εκθέτες' || label === 'Χορηγοί' || undefined}
+            >
               {value}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {label}
-            </Text>
+            </strong>
+            <span className={classes.kpiLabel}>{label}</span>
           </Paper>
         ))}
-      </SimpleGrid>
-      <SimpleGrid cols={{ base: 1, xl: 2 }} spacing="lg">
+      </div>
+      <div className={classes.sections}>
         <Stack gap="xs" miw={0}>
           <Title order={2} size="h4">
             Δείκτες
@@ -132,8 +135,15 @@ export function SummaryPage() {
                     render: (row) => (
                       <Stack gap={4}>
                         <Text size="sm">{row.label}</Text>
-                        <Progress value={(100 * row.current) / maxStage} aria-label={row.label} size="xs" />
                       </Stack>
+                    ),
+                  },
+                  {
+                    key: 'bar',
+                    label: '',
+                    minWidth: 84,
+                    render: (row) => (
+                      <Progress value={(100 * row.current) / maxStage} aria-label={row.label} h={14} radius={4} />
                     ),
                   },
                   numberColumn('current', String(year), (row) => row.current),
@@ -168,7 +178,7 @@ export function SummaryPage() {
             )}
           </Stack>
         </Stack>
-      </SimpleGrid>
+      </div>
       <Stack gap="xs">
         <Group justify="space-between" align="end">
           <Title order={2} size="h4">
@@ -212,6 +222,6 @@ export function SummaryPage() {
           <Empty title={`Κανένα lead για ${year} ή ${year - 1}`} />
         )}
       </Stack>
-    </Stack>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
-import { Box, Button, Group, List, Paper, Stack, Text, Title } from '@mantine/core';
+import { Box, Button, List, Stack, Text, Title } from '@mantine/core';
 import { usePref } from '../data/prefs';
+import classes from './ListViews.module.css';
 
 export function HelpPage() {
   const [orange] = usePref('orange', 7);
@@ -104,31 +105,29 @@ export function HelpPage() {
   ];
 
   return (
-    <Stack component="article" gap="lg" maw={960}>
+    <Stack component="article" gap="sm" className={classes.help}>
       <Box>
         <Title order={2}>Οδηγίες χρήσης</Title>
         <Text c="dimmed">
           Το Leads CRM συγκεντρώνει τις εταιρείες, τις επαφές, τα leads και τις ενέργειες της έκθεσης.
         </Text>
       </Box>
-      <Paper component="nav" aria-label="Περιεχόμενα οδηγιών" withBorder p="sm">
-        <Group gap="xs">
-          {sections.map(({ id, title }) => (
-            <Button
-              key={id}
-              variant="subtle"
-              size="compact-sm"
-              onClick={() => {
-                const heading = document.getElementById(`guide-${id}`);
-                heading?.focus();
-                heading?.scrollIntoView({ block: 'start' });
-              }}
-            >
-              {title}
-            </Button>
-          ))}
-        </Group>
-      </Paper>
+      <nav aria-label="Περιεχόμενα οδηγιών" className={classes.pipeline}>
+        {sections.map(({ id, title }) => (
+          <Button
+            key={id}
+            variant="default"
+            className={classes.helpTab}
+            onClick={() => {
+              const heading = document.getElementById(`guide-${id}`);
+              heading?.focus();
+              heading?.scrollIntoView({ block: 'start' });
+            }}
+          >
+            {title}
+          </Button>
+        ))}
+      </nav>
       {sections.map(({ id, title, items }) => (
         <Stack component="section" key={id} gap="xs" aria-labelledby={`guide-${id}`}>
           <Title order={3} size="h4" id={`guide-${id}`} tabIndex={-1}>

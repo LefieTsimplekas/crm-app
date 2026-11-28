@@ -7,6 +7,7 @@ export function CompanyFormDialog({
   submitLabel,
   pending,
   danger = false,
+  wide = false,
   onClose,
   onSubmit,
   children,
@@ -15,6 +16,7 @@ export function CompanyFormDialog({
   submitLabel: string;
   pending: boolean;
   danger?: boolean;
+  wide?: boolean;
   onClose: () => void;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   children: ReactNode;
@@ -26,15 +28,21 @@ export function CompanyFormDialog({
         if (!pending) onClose();
       }}
       title={title}
-      centered
-      size={720}
+      size={wide ? 1180 : 720}
       zIndex={300}
       radius="lg"
-      overlayProps={{ backgroundOpacity: 0.65 }}
+      overlayProps={{ color: '#051410', backgroundOpacity: 0.5 }}
       closeOnClickOutside={false}
       closeOnEscape={!pending}
       closeButtonProps={{ 'aria-label': 'Κλείσιμο φόρμας', disabled: pending }}
-      classNames={{ content: classes.content, header: classes.header, title: classes.title, body: classes.body }}
+      classNames={{
+        inner: classes.inner,
+        content: classes.content,
+        header: classes.header,
+        title: classes.title,
+        body: classes.body,
+        close: classes.close,
+      }}
     >
       <form onSubmit={onSubmit}>
         <Stack gap="xs" className={classes.fields}>

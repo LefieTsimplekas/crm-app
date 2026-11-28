@@ -1,0 +1,77 @@
+.offerGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.offerSummary {
+  border: 1px solid var(--mantine-color-default-border);
+  background: var(--crm-surface);
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.offerSummary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 4px;
+  font-size: 13px;
+}
+
+.offerSummary strong {
+  white-space: nowrap;
+}
+
+.offerSummary .offerTotal {
+  border-top: 2px solid var(--crm-header-bg);
+  margin-top: 4px;
+  padding-top: 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.offerTotal strong {
+  color: var(--mantine-color-anchor);
+  font-size: 20px;
+}
+
+.offerTable td {
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.importSteps {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 0 0 4px;
+  list-style: none;
+}
+
+.importSteps li {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--crm-surface);
+  font-size: 12.5px;
+}
+
+.importSteps li[aria-current='step'] {
+  background: var(--crm-header-bg);
+  color: white;
+}
+
+.importPicker {
+  border: 2px dashed var(--mantine-color-default-border);
+  border-radius: 14px;
+  padding: 24px;
+  background: var(--crm-surface);
+}
+
+@media (min-width: 861px) {
+  .offerGrid {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+}

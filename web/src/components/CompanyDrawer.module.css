@@ -1,5 +1,7 @@
 .content {
   --crm-paper-background: var(--mantine-color-body);
+  background: var(--mantine-color-body);
+  box-shadow: -10px 0 30px rgb(0 0 0 / 20%);
 }
 
 .header {
@@ -13,7 +15,7 @@
   font-family: var(--mantine-font-family-headings);
   font-size: 24px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
@@ -21,7 +23,7 @@
   display: block;
   color: var(--crm-header-accent);
   font: 400 13px var(--mantine-font-family);
-  margin-bottom: 3px;
+  line-height: 1.35;
 }
 
 .close {
@@ -77,8 +79,8 @@
 .card {
   background: var(--mantine-color-default);
   border: 1px solid var(--mantine-color-default-border);
-  border-radius: 8px;
-  padding: 10px 12px;
+  border-radius: 10px;
+  padding: 12px;
   margin-bottom: 8px;
 }
 
@@ -86,7 +88,7 @@
 .stage {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .cardHeader {
@@ -103,8 +105,8 @@
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--crm-closed);
 }
@@ -144,7 +146,7 @@
 }
 
 .drawerActions {
-  margin-top: var(--mantine-spacing-xs);
+  margin-top: 10px;
 }
 
 .outlineAction {
@@ -162,15 +164,43 @@
 
 .addAction {
   background: var(--crm-header-accent);
-  color: var(--mantine-color-black);
+  color: #0d2b25;
 }
 
 .addAction:hover {
   background: var(--crm-header-text-muted);
-  color: var(--mantine-color-black);
+  color: #0d2b25;
 }
 
 .editAction {
   float: inline-end;
   margin-inline-start: var(--mantine-spacing-xs);
+}
+
+@media (min-width: 901px) {
+  .header,
+  .body {
+    padding: 12px 16px;
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .section + .section {
+    margin-top: 16px;
+  }
+
+  .section h3 {
+    font-size: 15px;
+  }
+
+  .grid,
+  .timeline li {
+    font-size: 13px;
+  }
+
+  .card {
+    padding: 10px;
+  }
 }

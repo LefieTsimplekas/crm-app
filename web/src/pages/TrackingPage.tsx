@@ -1,18 +1,6 @@
-import {
-  Anchor,
-  Button,
-  Chip,
-  Group,
-  Paper,
-  SegmentedControl,
-  Select,
-  SimpleGrid,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Button, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
+import type { CSSProperties } from 'react';
 import { notifications } from '@mantine/notifications';
-import { IconCopy, IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { ColumnChooser } from '../components/ColumnChooser';
 import { DataTable } from '../components/DataTable';
@@ -24,20 +12,21 @@ import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
 import { emailsOf, todayDay } from '../domain/text';
 import { ALL, NO_HANDLER, baseLeads, kpis, trackingRows, type TrackingRow } from '../domain/tracking';
+import classes from './ListViews.module.css';
 import { DEFAULT_COLUMNS, FIXED_COLUMNS, TRACKING_COLUMNS } from './trackingColumns';
 
 const rowBg = { red: 'var(--crm-red-bg)', amber: 'var(--crm-amber-bg)', green: undefined, closed: undefined } as const;
 
 function Kpi({ value, label, tone }: { value: number; label: string; tone?: 'red' | 'amber' | 'green' }) {
-  const color = tone ? `var(--crm-${tone})` : undefined;
   return (
-    <Paper withBorder p="sm" radius="md" style={tone === 'red' ? { borderColor: color } : undefined}>
-      <Text fz={26} fw={700} lh={1.1} ff="heading" style={{ color }}>
-        {value}
-      </Text>
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
+    <Paper
+      withBorder
+      className={classes.kpi}
+      data-tone={tone}
+      style={{ '--signal': tone && `var(--crm-${tone})` } as CSSProperties}
+    >
+      <strong className={classes.kpiValue}>{value}</strong>
+      <span className={classes.kpiLabel}>{label}</span>
     </Paper>
   );
 }
@@ -87,15 +76,9 @@ export function TrackingPage({
                 ...c,
                 render: (r: TrackingRow) =>
                   r.lead.company ? (
-                    <Anchor
-                      component="button"
-                      type="button"
-                      ta="left"
-                      fw={600}
-                      onClick={() => onOpenCompany(r.lead.code)}
-                    >
+                    <UnstyledButton className={classes.companyName} onClick={() => onOpenCompany(r.lead.code)}>
                       {r.lead.companyName}
-                    </Anchor>
+                    </UnstyledButton>
                   ) : (
                     c.render(r)
                   ),
@@ -123,87 +106,73 @@ export function TrackingPage({
   if (state === 'error') return <ErrorView message={error} onRetry={() => void store.load()} />;
 
   return (
-    <Stack gap="md">
-      <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="sm">
-        <Select
+    <div className={classes.view}>
+      <div className={classes.filters}>
+        <NativeSelect
           label="Χρονιά"
-          data={years.map(String)}
+          data={[...new Set([...years, year])].sort((a, b) => a - b).map(String)}
           value={String(year)}
-          onChange={(v) => v && setYear(Number(v))}
-          allowDeselect={false}
+          onChange={(event) => setYear(Number(event.currentTarget.value))}
         />
-        <Select
+        <NativeSelect
           label="Χειριστής"
-          data={handlers}
+          data={[...new Set([...handlers, handler])]}
           value={handler}
-          onChange={(v) => v && setHandler(v)}
-          allowDeselect={false}
+          onChange={(event) => setHandler(event.currentTarget.value)}
         />
-        <div>
-          <Text component="span" size="sm" fw={500} id="show-label">
-            Εμφάνιση
-          </Text>
-          <SegmentedControl
-            fullWidth
-            aria-labelledby="show-label"
-            value={show}
-            onChange={(v) => setShow(v as 'open' | 'all')}
-            data={[
-              { value: 'open', label: 'Μόνο ανοιχτά' },
-              { value: 'all', label: 'Όλα' },
-            ]}
-          />
-        </div>
+        <NativeSelect
+          label="Εμφάνιση"
+          value={show}
+          onChange={(event) => setShow(event.currentTarget.value === 'all' ? 'all' : 'open')}
+          data={[
+            { value: 'open', label: 'Μόνο ανοιχτά' },
+            { value: 'all', label: 'Όλα' },
+          ]}
+        />
         <TextInput
+          className={classes.search}
           label="Αναζήτηση"
           type="search"
           placeholder="εταιρεία, επαφή, τηλέφωνο, σημείωση…"
-          leftSection={<IconSearch size={16} />}
           value={query}
-          onChange={(e) => setQuery(e.currentTarget.value)}
+          onChange={(event) => setQuery(event.currentTarget.value)}
         />
-      </SimpleGrid>
+        <ColumnChooser
+          all={TRACKING_COLUMNS.map((c) => c.key)}
+          selected={cols}
+          fixed={FIXED_COLUMNS}
+          defaults={DEFAULT_COLUMNS}
+          onChange={setCols}
+        />
+        <Button variant="default" onClick={copyAll}>
+          Αντιγραφή email
+        </Button>
+      </div>
 
-      <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="sm">
-        <Kpi value={k.overdue} label={`${red}+ ημ. χωρίς επαφή`} tone="red" />
+      <div className={classes.kpis} aria-live="polite">
+        <Kpi value={k.overdue} label={`Πάνω από ${red} ημ. χωρίς επαφή`} tone="red" />
         <Kpi value={k.never} label="Καμία επαφή ακόμα" tone="red" />
         <Kpi value={k.soon} label={`Θέλουν επαφή σύντομα (${orange}+ ημ.)`} tone="amber" />
         <Kpi value={k.recent} label="Πρόσφατη επαφή" tone="green" />
         <Kpi value={k.total} label="Σύνολο στη λίστα" />
-      </SimpleGrid>
+      </div>
 
-      <Group gap={6} align="center">
-        <Text size="sm" c="dimmed" id="pipe-label">
+      <div className={classes.pipeline} role="group" aria-labelledby="pipe-label">
+        <span className={classes.pipelineLabel} id="pipe-label">
           Pipeline {year}:
-        </Text>
-        <Chip.Group value={stage} onChange={(v) => setStage(typeof v === 'string' ? v : '')}>
-          <Group gap={6} role="group" aria-labelledby="pipe-label">
-            {stages.map((s) => (
-              <Chip key={s} value={s} size="xs" variant="outline" onClick={() => stage === s && setStage('')}>
-                {s} · {base.filter((l) => l.stage === s).length}
-              </Chip>
-            ))}
-          </Group>
-        </Chip.Group>
-      </Group>
-
-      <Group justify="space-between" wrap="wrap" gap="sm">
-        <Text size="sm" c="dimmed" aria-live="polite">
-          {rows.length} leads
-        </Text>
-        <Group gap="sm">
-          <ColumnChooser
-            all={TRACKING_COLUMNS.map((c) => c.key)}
-            selected={cols}
-            fixed={FIXED_COLUMNS}
-            defaults={DEFAULT_COLUMNS}
-            onChange={setCols}
-          />
-          <Button variant="default" leftSection={<IconCopy size={16} />} onClick={copyAll}>
-            Αντιγραφή email
-          </Button>
-        </Group>
-      </Group>
+        </span>
+        {stages.map((value) => (
+          <UnstyledButton
+            key={value}
+            className={classes.stage}
+            aria-pressed={stage === value}
+            onClick={() => setStage(stage === value ? '' : value)}
+          >
+            {value}
+            <b>{base.filter((lead) => lead.stage === value).length}</b>
+          </UnstyledButton>
+        ))}
+      </div>
 
       {rows.length === 0 ? (
         <Empty
@@ -222,7 +191,6 @@ export function TrackingPage({
             render: ({ lead }) =>
               lead.company && (
                 <Button
-                  variant="default"
                   size="compact-xs"
                   aria-label={`Νέα ενέργεια για ${lead.companyName}, ${lead.year}`}
                   onClick={() => onQuickAction(lead.code, lead.year)}
@@ -235,6 +203,6 @@ export function TrackingPage({
           rowStyle={(r) => (r.lead.open && rowBg[r.signal] ? { background: rowBg[r.signal] } : undefined)}
         />
       )}
-    </Stack>
+    </div>
   );
 }

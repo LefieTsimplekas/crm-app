@@ -1,14 +1,14 @@
 .scroll {
   border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-md);
+  border-radius: 10px;
 }
 .table {
   --table-highlight-on-hover-color: var(--crm-surface);
-  vertical-align: top;
+  font-size: 14px;
 }
 .th {
   position: relative;
-  padding-right: 14px;
+  padding-inline-end: 10px;
   white-space: nowrap;
   background: var(--crm-surface);
 }
@@ -18,12 +18,12 @@
   gap: 4px;
   color: inherit;
   text-align: left;
+  font-weight: 600;
 }
 .sortIdle {
   opacity: 0.35;
 }
 .label {
-  font-size: var(--mantine-font-size-xs);
   font-weight: 600;
 }
 .resize {
@@ -62,4 +62,30 @@
 
 .clickableRow {
   cursor: pointer;
+}
+
+.table :is(th, td) {
+  padding: 8px 10px;
+  vertical-align: top;
+}
+
+.table th {
+  padding-inline-end: 14px;
+  font-size: 13px;
+  background: var(--crm-surface);
+}
+
+@media (min-width: 901px) {
+  .table {
+    font-size: 13px;
+  }
+
+  .table :is(th, td) {
+    padding: 5px 8px;
+  }
+
+  .table th {
+    padding-inline-end: 12px;
+    font-size: 12px;
+  }
 }

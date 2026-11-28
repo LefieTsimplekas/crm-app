@@ -1,4 +1,4 @@
-import { Alert, NativeSelect, SimpleGrid, Textarea, TextInput } from '@mantine/core';
+import { Alert, NativeSelect, SimpleGrid, Text, Textarea, TextInput } from '@mantine/core';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { store } from '../data/store';
 import { supabase } from '../data/supabase';
@@ -109,8 +109,11 @@ export function ContactForm({
       onClose={onClose}
       onSubmit={(event) => void save(event)}
     >
+      <Text size="sm" c="dimmed">
+        «Ναι – αντί της παλιάς» = γίνεται η μόνη κύρια επαφή (οι παλιές γίνονται Όχι).
+      </Text>
       <TextInput label="Εταιρεία" required readOnly value={`${company.code} · ${company.name}`} />
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={8}>
         <TextInput
           ref={nameInput}
           data-autofocus

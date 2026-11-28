@@ -5,6 +5,7 @@ import { setPref, usePref } from '../data/prefs';
 import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
+import classes from './ListViews.module.css';
 import { CountryCleanup } from './settings/CountryCleanup';
 import { DatabaseUsage } from './settings/DatabaseUsage';
 import { OptionList } from './settings/OptionList';
@@ -73,7 +74,9 @@ function PersonalSettings({ handlers }: { handlers: string[] }) {
             }
           />
         </SimpleGrid>
-        <Button type="submit">Αποθήκευση ρυθμίσεων</Button>
+        <Button type="submit" style={{ alignSelf: 'start' }}>
+          Αποθήκευση ρυθμίσεων
+        </Button>
         {saved && (
           <Text size="sm" c="green" role="status">
             Οι ρυθμίσεις αποθηκεύτηκαν.
@@ -95,7 +98,7 @@ export function SettingsPage() {
 
   return (
     <Stack gap="lg">
-      <SimpleGrid cols={{ base: 1, lg: 2 }}>
+      <div className={classes.sections}>
         <PersonalSettings handlers={handlers} />
         <Stack>
           <OptionList label="Χειριστής" values={data.lists['Χειριστής'] ?? []} />
@@ -103,22 +106,24 @@ export function SettingsPage() {
             Ο λογαριασμός σύνδεσης του χειριστή δημιουργείται ξεχωριστά στο Supabase Authentication.
           </Text>
         </Stack>
-        <DatabaseUsage />
+        <Stack gap="xs">
+          <DatabaseUsage />
+          <TrafficUsage />
+        </Stack>
         <PasswordSettings />
-        <CountryCleanup />
-        <TrafficUsage />
-        <SectorBulk />
-      </SimpleGrid>
+      </div>
+      <CountryCleanup />
+      <SectorBulk />
       <Stack gap="sm">
         <Title order={2} size="h4">
           Λίστες επιλογών
         </Title>
         {listNames.length ? (
-          <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
+          <div className={classes.optionLists}>
             {listNames.map((name) => (
               <OptionList key={name} label={name} values={data.lists[name]} />
             ))}
-          </SimpleGrid>
+          </div>
         ) : (
           <Text size="sm" c="dimmed">
             Δεν υπάρχουν άλλες λίστες επιλογών.

@@ -73,7 +73,7 @@ export function CompanyDrawer({
           close: classes.close,
         }}
       >
-        <Drawer.Overlay />
+        <Drawer.Overlay color="#051410" backgroundOpacity={0.45} />
         <Drawer.Content>
           <Drawer.Header>
             <div className={classes.heading}>

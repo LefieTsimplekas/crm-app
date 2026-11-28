@@ -10,6 +10,7 @@ import { listValues } from '../domain/derive';
 import { buildReport, reportPeriods, reportRange, type ReportPeriod } from '../domain/report';
 import { formatDay } from '../domain/text';
 import type { Action, Lead } from '../domain/types';
+import shared from './ListViews.module.css';
 import classes from './ReportPage.module.css';
 
 const maxOverdue = 60;
@@ -94,7 +95,7 @@ export function ReportPage({ email }: { email: string }) {
 
   return (
     <Stack gap="md">
-      <SimpleGrid className={classes.controls} cols={{ base: 1, xs: 2, md: 3, xl: 6 }} spacing="sm">
+      <div className={`${classes.controls} ${shared.filters}`}>
         <NativeSelect
           label="Περίοδος ενεργειών"
           data={Object.entries(reportPeriods).map(([value, label]) => ({ value, label }))}
@@ -132,7 +133,7 @@ export function ReportPage({ email }: { email: string }) {
         <Group align="flex-end">
           <Button onClick={() => printReport(year, range.from, range.to)}>Αποθήκευση PDF / Εκτύπωση</Button>
         </Group>
-      </SimpleGrid>
+      </div>
       <Stack component="article" gap="lg" className={classes.report}>
         <div>
           <Title order={2}>

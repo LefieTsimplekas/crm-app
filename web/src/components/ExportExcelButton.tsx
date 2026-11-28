@@ -26,14 +26,7 @@ export function ExportExcelButton() {
   }
 
   return (
-    <Button
-      variant="outline"
-      color="gray.0"
-      size="xs"
-      onClick={() => void download()}
-      loading={pending}
-      disabled={state !== 'ready'}
-    >
+    <Button variant="outline" onClick={() => void download()} loading={pending} disabled={state !== 'ready'}>
       Εξαγωγή σε Excel
     </Button>
   );

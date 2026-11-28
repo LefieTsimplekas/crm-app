@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Group, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { supabase } from '../data/supabase';
+import header from '../components/AppLayout.module.css';
+import classes from './LoginPage.module.css';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -18,11 +20,20 @@ export function LoginPage() {
   }
 
   return (
-    <main>
-      <Stack maw={420} mx="auto" mt="10vh" px="md">
-        <Title order={1}>Leads CRM</Title>
+    <>
+      <header className={header.header}>
+        <div className={header.bar}>
+          <Title order={1} className={header.brand}>
+            Leads CRM
+          </Title>
+        </div>
+      </header>
+      <main className={classes.welcome}>
+        <Title order={2} className={classes.title}>
+          Σύνδεση
+        </Title>
         <Text c="dimmed">Μπείτε με το email και τον κωδικό που σας έδωσε ο διαχειριστής.</Text>
-        <Paper component="form" onSubmit={submit} withBorder p="lg" radius="md" noValidate>
+        <Paper component="form" onSubmit={submit} withBorder className={classes.form} noValidate>
           <Stack>
             <TextInput
               label="Email"
@@ -44,12 +55,14 @@ export function LoginPage() {
                 {error}
               </Alert>
             )}
-            <Button type="submit" loading={busy}>
-              Σύνδεση
-            </Button>
+            <Group>
+              <Button type="submit" loading={busy}>
+                Σύνδεση
+              </Button>
+            </Group>
           </Stack>
         </Paper>
-      </Stack>
-    </main>
+      </main>
+    </>
   );
 }

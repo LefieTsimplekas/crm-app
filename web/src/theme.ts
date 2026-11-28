@@ -1,4 +1,4 @@
-import { Input, Paper, createTheme, type CSSVariablesResolver, type MantineColorsTuple } from '@mantine/core';
+import { Button, Input, Paper, createTheme, type CSSVariablesResolver, type MantineColorsTuple } from '@mantine/core';
 import classes from './theme.module.css';
 
 /** Design tokens: ένα σημείο για χρώματα, γραμματοσειρές, αποστάσεις, στρογγυλοποιήσεις. */
@@ -62,7 +62,9 @@ export const theme = createTheme({
   primaryShade: { light: 9, dark: 5 },
   colors: { brand, dark },
   components: {
-    Input: Input.extend({ classNames: { input: classes.input } }),
+    Button: Button.extend({ defaultProps: { size: 'md' }, classNames: { root: classes.button } }),
+    InputWrapper: Input.Wrapper.extend({ classNames: { label: classes.label } }),
+    Input: Input.extend({ classNames: { input: classes.input, wrapper: classes.control } }),
     Paper: Paper.extend({ classNames: { root: classes.paper } }),
   },
   fontFamily: 'Inter, system-ui, sans-serif',
@@ -85,25 +87,27 @@ export const cssResolver: CSSVariablesResolver = () => ({
     '--crm-live-off': dark[2],
     '--crm-live-on': '#7ee2a8',
     '--crm-coral': '#ff6f59',
+    '--crm-page-gutter': 'max(3vw, 14px)',
+    '--crm-page-inset': '14px',
   },
   light: {
     ...surfaceVariables(palette.light, brand[8], brand[8]),
-    '--crm-focus': brand[7],
-    '--crm-red': '#c8371f',
+    '--crm-focus': '#6fbf9f',
+    '--crm-red': '#e5533d',
     '--crm-red-bg': '#fde8e4',
-    '--crm-amber': '#a86c00',
+    '--crm-amber': '#c98400',
     '--crm-amber-bg': '#fff3d6',
     '--crm-green': '#1f8a5b',
-    '--crm-closed': '#868e96',
+    '--crm-closed': dark[2],
   },
   dark: {
     ...surfaceVariables(palette.dark, brand[7], '#6fbf9f'),
     '--crm-focus': '#6fbf9f',
-    '--crm-red': '#ff7b66',
+    '--crm-red': '#e5533d',
     '--crm-red-bg': '#3a1d18',
-    '--crm-amber': '#f2b544',
+    '--crm-amber': '#c98400',
     '--crm-amber-bg': '#3a2c0e',
-    '--crm-green': '#5fd49a',
+    '--crm-green': '#1f8a5b',
     '--crm-closed': dark[2],
   },
 });

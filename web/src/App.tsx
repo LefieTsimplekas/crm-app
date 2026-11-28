@@ -1,4 +1,4 @@
-import { Button, Center, Group, Loader } from '@mantine/core';
+import { Button, Center, Loader } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useHash } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
@@ -101,9 +101,8 @@ export function App() {
       onNavigate={(id) => setHash(`#${id}`)}
       onLogout={() => void logout()}
       onInstall={promptInstall}
-    >
-      {(page.id === 'tracking' || page.id === 'companies') && (
-        <Group mb="sm" gap="xs">
+      toolbar={
+        <>
           <Button disabled={state !== 'ready'} onClick={() => setCreatingLead(true)}>
             + Νέο lead
           </Button>
@@ -113,14 +112,18 @@ export function App() {
           <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'contact' })}>
             + Επαφή
           </Button>
-          <Button variant="default" disabled={state !== 'ready'} onClick={() => setDocumentTool('import')}>
-            Εισαγωγή Excel / CSV
+          <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'remove' })}>
+            Διαγραφή
           </Button>
           <Button variant="default" onClick={() => setDocumentTool('offer')}>
-            Προσφορά
+            Οικονομική προσφορά
           </Button>
-        </Group>
-      )}
+          <Button variant="default" disabled={state !== 'ready'} onClick={() => setDocumentTool('import')}>
+            Εισαγωγή από Excel
+          </Button>
+        </>
+      }
+    >
       {page.id === 'tracking' ? (
         <TrackingPage
           onOpenCompany={openCompany}
