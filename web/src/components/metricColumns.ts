@@ -11,6 +11,10 @@ export function numberColumn<T>(key: string, label: string, value: (row: T) => n
     align: 'right',
     noWrap: true,
     sortValue: value,
+    filterValue: (row) => {
+      const n = value(row);
+      return n === null ? null : `${n}${suffix}`;
+    },
     render: (row) => {
       const n = value(row);
       return n === null ? '–' : `${n}${suffix}`;

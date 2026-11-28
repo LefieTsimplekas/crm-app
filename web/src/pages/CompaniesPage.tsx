@@ -6,6 +6,7 @@ import { Emails, copyText } from '../components/Emails';
 import { Empty, ErrorView, Loading } from '../components/StateViews';
 import { store } from '../data/store';
 import { useData } from '../data/useData';
+import { filterTableRows, type ColumnValues } from '../domain/columnFilters';
 import { countryOf } from '../domain/countries';
 import { emailsOf, norm } from '../domain/text';
 import classes from './ListViews.module.css';
@@ -13,6 +14,7 @@ import type { Company } from '../domain/types';
 
 export function CompaniesPage({ onOpen }: { onOpen: (code: number) => void }) {
   const { state, error, derived } = useData();
+  const [columnValues, setColumnValues] = useState<ColumnValues>({});
   const [query, setQuery] = useState('');
   const needle = norm(query);
   const country = (company: Company) => countryOf(company.row.country ?? '')?.label ?? company.row.country;
@@ -55,8 +57,12 @@ export function CompaniesPage({ onOpen }: { onOpen: (code: number) => void }) {
     },
   ];
 
+  const visible = filterTableRows(rows, columns, columnValues);
+
   function copyAll() {
-    const addresses = new Map(rows.flatMap((row) => emailsOf(row.email)).map((email) => [email.toLowerCase(), email]));
+    const addresses = new Map(
+      visible.flatMap((row) => emailsOf(row.email)).map((email) => [email.toLowerCase(), email]),
+    );
     if (!addresses.size) {
       notifications.show({ color: 'red', message: 'Δεν υπάρχουν email στη λίστα που βλέπετε.' });
       return;
@@ -79,7 +85,7 @@ export function CompaniesPage({ onOpen }: { onOpen: (code: number) => void }) {
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
         <span className={classes.count} aria-live="polite">
-          {rows.length} εταιρείες
+          {visible.length} εταιρείες
         </span>
         <Button variant="default" onClick={copyAll}>
           Αντιγραφή email
@@ -90,6 +96,7 @@ export function CompaniesPage({ onOpen }: { onOpen: (code: number) => void }) {
           id="companies"
           caption="Εταιρείες"
           columns={columns}
+          filterState={{ values: columnValues, onChange: setColumnValues }}
           rows={rows}
           rowKey={(c) => c.code}
           rowAction={(c) => () => onOpen(c.code)}

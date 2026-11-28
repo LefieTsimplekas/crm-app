@@ -54,6 +54,7 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
       label: 'Ημερομηνία',
       noWrap: true,
       render: (action) => formatDay(action.day),
+      filterValue: (action) => formatDay(action.day),
       sortValue: (action) => action.day || null,
     },
     {
@@ -117,7 +118,6 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
         />
         <span className={classes.count} aria-live="polite">
           {actions.length} ενέργειες
-          {actions.length > MAX_VISIBLE_ACTIONS ? ` · Εμφανίζονται οι ${MAX_VISIBLE_ACTIONS} πιο πρόσφατες` : ''}
         </span>
       </div>
       {actions.length ? (
@@ -125,7 +125,8 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
           id="his"
           caption="Ιστορικό ενεργειών"
           columns={columns}
-          rows={actions.slice(0, MAX_VISIBLE_ACTIONS)}
+          rows={actions}
+          rowLimit={MAX_VISIBLE_ACTIONS}
           rowKey={(action) => action.id}
           rowAction={companyAction}
         />

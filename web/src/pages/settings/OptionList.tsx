@@ -1,12 +1,14 @@
-import { Button, Group, Paper, Stack, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Button, Paper, Text, TextInput, Title } from '@mantine/core';
+import { IconArrowDown, IconArrowUp, IconPencil, IconX } from '@tabler/icons-react';
 import { useState, type SubmitEvent } from 'react';
 import { canMoveList, canRemoveOption, editListOption, type ListOption } from '../../data/listOptions';
 import { store } from '../../data/store';
 import { supabase } from '../../data/supabase';
 import { norm } from '../../domain/text';
+import classes from './OptionList.module.css';
 import { OptionChangeDialog } from './OptionChangeDialog';
 
-export function OptionList({ label, values }: { label: string; values: string[] }) {
+export function OptionList({ label, values, addOnly = false }: { label: string; values: string[]; addOnly?: boolean }) {
   const [input, setInput] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -65,102 +67,103 @@ export function OptionList({ label, values }: { label: string; values: string[] 
 
   const items = values.flatMap((value, position) => (value.trim() ? [{ value, position }] : []));
   return (
-    <Paper component="section" withBorder p="md">
-      <Stack gap="sm">
-        <Title order={3} size="h5">
-          {label}
-        </Title>
-        {items.length ? (
-          <Text component="ol" size="sm" m={0} ps="md">
+    <Paper component="section" withBorder className={classes.card}>
+      <Title order={3} className={classes.title}>
+        {addOnly ? 'Νέος χειριστής' : label}
+      </Title>
+      {!addOnly &&
+        (items.length ? (
+          <ol className={classes.list}>
             {items.map((option, index) => (
-              <li key={option.position} value={option.position + 1}>
-                <Group justify="space-between" gap="xs" py={4}>
-                  <Text component="span" size="sm" style={{ overflowWrap: 'anywhere' }}>
-                    {option.value}
-                  </Text>
-                  <Group gap={4} role="group" aria-label={`Ενέργειες για «${option.value}»`}>
-                    {canMoveList(label) && (
-                      <>
-                        <Button
-                          variant="default"
-                          size="compact-xs"
-                          disabled={pending || index === 0}
-                          aria-label={`Μετακίνηση προς τα πάνω: ${option.value}`}
-                          onClick={() => void move(option, 'up')}
-                        >
-                          ↑
-                        </Button>
-                        <Button
-                          variant="default"
-                          size="compact-xs"
-                          disabled={pending || index === items.length - 1}
-                          aria-label={`Μετακίνηση προς τα κάτω: ${option.value}`}
-                          onClick={() => void move(option, 'down')}
-                        >
-                          ↓
-                        </Button>
-                      </>
-                    )}
-                    <Button
+              <li key={option.position}>
+                {option.value}
+                <span className={classes.actions} role="group" aria-label={`Ενέργειες για «${option.value}»`}>
+                  {canMoveList(label) && (
+                    <>
+                      <ActionIcon
+                        variant="default"
+                        size={24}
+                        disabled={pending || index === 0}
+                        aria-label={`Πάνω: ${option.value}`}
+                        title="Πάνω"
+                        onClick={() => void move(option, 'up')}
+                      >
+                        <IconArrowUp size={14} />
+                      </ActionIcon>
+                      <ActionIcon
+                        variant="default"
+                        size={24}
+                        disabled={pending || index === items.length - 1}
+                        aria-label={`Κάτω: ${option.value}`}
+                        title="Κάτω"
+                        onClick={() => void move(option, 'down')}
+                      >
+                        <IconArrowDown size={14} />
+                      </ActionIcon>
+                    </>
+                  )}
+                  <ActionIcon
+                    variant="default"
+                    size={24}
+                    disabled={pending}
+                    aria-label={`Μετονομασία: ${option.value}`}
+                    title="Μετονομασία"
+                    onClick={() => {
+                      setStatus('');
+                      setError('');
+                      setEditing({ mode: 'rename', option });
+                    }}
+                  >
+                    <IconPencil size={14} />
+                  </ActionIcon>
+                  {canRemoveOption(label, option.position) && (
+                    <ActionIcon
                       variant="default"
-                      size="compact-xs"
+                      size={24}
                       disabled={pending}
+                      aria-label={`Αφαίρεση: ${option.value}`}
+                      title="Αφαίρεση"
                       onClick={() => {
                         setStatus('');
                         setError('');
-                        setEditing({ mode: 'rename', option });
+                        setEditing({ mode: 'remove', option });
                       }}
                     >
-                      Μετονομασία
-                    </Button>
-                    {canRemoveOption(label, option.position) && (
-                      <Button
-                        variant="default"
-                        size="compact-xs"
-                        disabled={pending}
-                        onClick={() => {
-                          setStatus('');
-                          setError('');
-                          setEditing({ mode: 'remove', option });
-                        }}
-                      >
-                        Αφαίρεση
-                      </Button>
-                    )}
-                  </Group>
-                </Group>
+                      <IconX size={14} />
+                    </ActionIcon>
+                  )}
+                </span>
               </li>
             ))}
-          </Text>
+          </ol>
         ) : (
           <Text size="sm" c="dimmed">
             Καμία τιμή.
           </Text>
-        )}
-        <Group component="form" align="end" onSubmit={(event) => void add(event)}>
-          <TextInput
-            label={label === 'Χειριστής' ? 'Νέος χειριστής' : `Νέα τιμή για «${label}»`}
-            value={input}
-            onChange={(event) => setInput(event.currentTarget.value)}
-            style={{ flex: 1 }}
-            required
-            disabled={pending}
-          />
-          <Button type="submit" loading={pending}>
-            Προσθήκη
-          </Button>
-        </Group>
-        {error && (
-          <Text size="sm" c="red" role="alert">
-            {error}
-          </Text>
-        )}
-        {status && (
-          <Text size="sm" c="green" role="status">
-            {status}
-          </Text>
-        )}
-      </Stack>
+        ))}
+      <form className={classes.form} onSubmit={(event) => void add(event)}>
+        <TextInput
+          aria-label={addOnly ? 'Ονοματεπώνυμο χειριστή' : `Νέα τιμή για «${label}»`}
+          placeholder={addOnly ? 'Ονοματεπώνυμο' : 'νέα τιμή'}
+          value={input}
+          onChange={(event) => setInput(event.currentTarget.value)}
+          required
+          disabled={pending}
+        />
+        <Button type="submit" variant={addOnly ? 'filled' : 'default'} size="compact-sm" loading={pending}>
+          {addOnly ? 'Προσθήκη χειριστή' : 'Προσθήκη'}
+        </Button>
+      </form>
+      {error && (
+        <Text size="sm" c="red" role="alert">
+          {error}
+        </Text>
+      )}
+      {status && (
+        <Text size="sm" c="green" role="status">
+          {status}
+        </Text>
+      )}
       {editing && (
         <OptionChangeDialog
           list={label}

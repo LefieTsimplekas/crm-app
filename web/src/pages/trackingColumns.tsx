@@ -10,6 +10,11 @@ const dotColor = {
   green: 'var(--crm-green)',
   closed: 'var(--crm-closed)',
 } as const;
+const actionHistory = (row: TrackingRow) =>
+  row.lead.actions
+    .map((action) => `${formatDay(action.day)} ${action.type ? `[${action.type}] ` : ''}${action.description}`)
+    .join('\n');
+
 const text = (v: unknown) => String(v ?? '');
 const col = (
   key: string,
@@ -32,6 +37,7 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
     key: 'Κατάσταση',
     label: 'Κατάσταση',
     noWrap: true,
+    filterValue: (row) => row.label,
     sortValue: (r) => (r.lead.open ? (r.days ?? 1e9) : 2e9),
     render: (r) => (
       <Group gap={6} wrap="nowrap">
@@ -57,7 +63,11 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
   col('Χειριστής', (r) => r.lead.handler, { minWidth: 130, maxWidth: 220 }),
   col('Πορεία', (r) => r.lead.stage, { minWidth: 130, maxWidth: 220 }),
   col('Χορηγία', (r) => r.lead.sponsor, { minWidth: 110 }),
-  col('Τελευταία επαφή', (r) => r.lead.lastDay || null, { noWrap: true, render: (r) => formatDay(r.lead.lastDay) }),
+  col('Τελευταία επαφή', (r) => r.lead.lastDay || null, {
+    noWrap: true,
+    filterValue: (r) => formatDay(r.lead.lastDay),
+    render: (r) => formatDay(r.lead.lastDay),
+  }),
   col('Τι έγινε τελευταία', (r) => r.lead.lastDescription, { minWidth: 220, maxWidth: 420 }),
   col('Επαφή', (r) => r.lead.company?.person, { minWidth: 130, maxWidth: 220 }),
   col('Τηλέφωνο', (r) => r.lead.company?.phone, { minWidth: 120, maxWidth: 170 }),
@@ -81,10 +91,11 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
   {
     ...col('Ιστορικό ενεργειών', () => null),
     sortValue: undefined,
+    filterValue: actionHistory,
     minWidth: 280,
     render: (r) => (
       <Text fz="sm" style={{ whiteSpace: 'pre-line' }}>
-        {r.lead.actions.map((a) => `${formatDay(a.day)} ${a.type ? `[${a.type}] ` : ''}${a.description}`).join('\n')}
+        {actionHistory(r)}
       </Text>
     ),
   },

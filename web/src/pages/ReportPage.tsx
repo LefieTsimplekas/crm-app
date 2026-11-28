@@ -240,6 +240,7 @@ export function ReportPage({ email }: { email: string }) {
                     'Τελευταία επαφή',
                     (row) => formatDay(row.lead.lastDay) || 'καμία',
                   ),
+                  filterValue: (row) => formatDay(row.lead.lastDay) || 'καμία',
                   sortValue: (row) => row.lead.lastDay || null,
                 },
                 numberColumn('days', 'Ημέρες', (row) => row.days),
@@ -284,6 +285,7 @@ export function ReportPage({ email }: { email: string }) {
               columns={[
                 {
                   ...textColumn<Action>('Ημερομηνία', (row) => formatDay(row.day)),
+                  filterValue: (row) => formatDay(row.day),
                   sortValue: (row) => row.day || null,
                 },
                 textColumn('Εταιρεία', (row) => row.companyName),

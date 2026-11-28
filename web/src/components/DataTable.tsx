@@ -1,4 +1,4 @@
-import { Table, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Button, Group, Table, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconArrowsSort, IconSortAscending, IconSortDescending } from '@tabler/icons-react';
 import {
   useMemo,
@@ -10,14 +10,13 @@ import {
   type ReactNode,
 } from 'react';
 import { usePref } from '../data/prefs';
+import { columnValue, filterTableRows, type ColumnValues, type FilterColumn } from '../domain/columnFilters';
+import { ColumnFilter } from './ColumnFilter';
 import classes from './DataTable.module.css';
 
-export interface Column<T> {
-  key: string;
+export interface Column<T> extends FilterColumn<T> {
   label: string;
   render: (row: T) => ReactNode;
-  /** τιμή για ταξινόμηση (null = κενό, πάει πάντα στο τέλος) */
-  sortValue?: (row: T) => string | number | null;
   align?: 'left' | 'right';
   minWidth?: number;
   maxWidth?: number;
@@ -29,6 +28,8 @@ interface Props<T> {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string | number;
+  filterState?: { values: ColumnValues; onChange: (values: ColumnValues) => void };
+  rowLimit?: number;
   rowAction?: (row: T) => (() => void) | undefined;
   rowStyle?: (row: T) => CSSProperties | undefined;
   /** στήλη στην αρχή κάθε γραμμής (π.χ. κουμπιά), χωρίς ταξινόμηση */
@@ -37,7 +38,23 @@ interface Props<T> {
 const collator = new Intl.Collator('el', { numeric: true, sensitivity: 'base' });
 
 /** Πίνακας με ταξινόμηση (κλικ στον τίτλο) και αλλαγή πλάτους (σύρσιμο ή βελάκια στην άκρη του τίτλου). */
-export function DataTable<T>({ id, caption, columns, rows, rowKey, rowStyle, leading, rowAction }: Props<T>) {
+export function DataTable<T>({
+  id,
+  caption,
+  columns,
+  rows,
+  rowKey,
+  rowStyle,
+  leading,
+  rowAction,
+  filterState,
+  rowLimit,
+}: Props<T>) {
+  const [localValues, setLocalValues] = useState<ColumnValues>({});
+  const values = filterState?.values ?? localValues;
+  const setValues = filterState?.onChange ?? setLocalValues;
+  const hasFilters = columns.some((column) => (column.sortValue || column.filterValue) && values[column.key]?.length);
+  const filtered = useMemo(() => filterTableRows(rows, columns, values), [rows, columns, values]);
   const [sorts, setSorts] = usePref('sorts', {});
   const [widths, setWidths] = usePref('widths', {});
   const [dragW, setDragW] = useState<Record<string, number>>({});
@@ -48,9 +65,9 @@ export function DataTable<T>({ id, caption, columns, rows, rowKey, rowStyle, lea
 
   const sorted = useMemo(() => {
     const col = sort && columns.find((c) => c.key === sort.key);
-    if (!col?.sortValue) return rows;
+    if (!col?.sortValue) return filtered;
     const val = col.sortValue;
-    return rows
+    return filtered
       .map((r, i) => ({ r, i, v: val(r) }))
       .sort((a, b) => {
         if (a.v === null || a.v === '') return b.v === null || b.v === '' ? a.i - b.i : 1;
@@ -60,7 +77,8 @@ export function DataTable<T>({ id, caption, columns, rows, rowKey, rowStyle, lea
         return c * sort.dir || a.i - b.i;
       })
       .map((x) => x.r);
-  }, [rows, columns, sort]);
+  }, [filtered, columns, sort]);
+  const visible = rowLimit === undefined ? sorted : sorted.slice(0, rowLimit);
 
   function toggleSort(key: string) {
     const rest = Object.fromEntries(Object.entries(sorts).filter(([k]) => k !== id));
@@ -112,91 +130,124 @@ export function DataTable<T>({ id, caption, columns, rows, rowKey, rowStyle, lea
   };
 
   return (
-    <Table.ScrollContainer minWidth={480} className={classes.scroll}>
-      <Table stickyHeader highlightOnHover className={classes.table}>
-        <VisuallyHidden component="caption">{caption}</VisuallyHidden>
-        <Table.Thead>
-          <Table.Tr>
-            {leading && (
-              <Table.Th>
-                <VisuallyHidden>{leading.label}</VisuallyHidden>
-              </Table.Th>
-            )}
-            {columns.map((c) => {
-              const active = sort?.key === c.key;
-              return (
-                <Table.Th
-                  key={c.key}
-                  style={{ ...cellStyle(c), textAlign: c.align }}
-                  className={classes.th}
-                  aria-sort={active ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
-                >
-                  {c.sortValue ? (
-                    <UnstyledButton onClick={() => toggleSort(c.key)} className={classes.sortBtn}>
-                      {c.label}
-                      {active ? (
-                        sort.dir === 1 ? (
-                          <IconSortAscending size={12} aria-hidden />
-                        ) : (
-                          <IconSortDescending size={12} aria-hidden />
-                        )
-                      ) : (
-                        <IconArrowsSort size={13} aria-hidden className={classes.sortIdle} />
-                      )}
-                    </UnstyledButton>
-                  ) : (
-                    <span className={classes.label}>{c.label}</span>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={`Πλάτος στήλης ${c.label} (βελάκια αριστερά/δεξιά, Delete για αυτόματο)`}
-                    title="Σύρετε για πλάτος · διπλό κλικ: αυτόματο"
-                    className={classes.resize}
-                    onPointerDown={startDrag(c.key)}
-                    onPointerMove={onDrag}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
-                    onDoubleClick={() => saveWidth(c.key, undefined)}
-                    onKeyDown={onResizeKey(c.key)}
-                  />
+    <div className={classes.tableFrame}>
+      {(hasFilters || visible.length < sorted.length) && (
+        <Group className={classes.filterStatus} gap="xs" justify="space-between">
+          <Text size="xs" c="dimmed" role="status">
+            {visible.length < sorted.length
+              ? `Εμφανίζονται ${visible.length} από ${sorted.length} εγγραφές`
+              : `${sorted.length} από ${rows.length} εγγραφές`}
+          </Text>
+          {hasFilters && (
+            <Button variant="subtle" size="compact-xs" onClick={() => setValues({})}>
+              Καθαρισμός φίλτρων στηλών
+            </Button>
+          )}
+        </Group>
+      )}
+      <Table.ScrollContainer minWidth={480} className={classes.scroll}>
+        <Table stickyHeader highlightOnHover className={classes.table}>
+          <VisuallyHidden component="caption">{caption}</VisuallyHidden>
+          <Table.Thead>
+            <Table.Tr>
+              {leading && (
+                <Table.Th>
+                  <VisuallyHidden>{leading.label}</VisuallyHidden>
                 </Table.Th>
+              )}
+              {columns.map((c) => {
+                const active = sort?.key === c.key;
+                return (
+                  <Table.Th
+                    key={c.key}
+                    style={{ ...cellStyle(c), textAlign: c.align }}
+                    className={classes.th}
+                    aria-sort={active ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
+                  >
+                    <div className={classes.columnHeading}>
+                      {c.sortValue ? (
+                        <UnstyledButton onClick={() => toggleSort(c.key)} className={classes.sortBtn}>
+                          {c.label}
+                          {active ? (
+                            sort.dir === 1 ? (
+                              <IconSortAscending size={12} aria-hidden />
+                            ) : (
+                              <IconSortDescending size={12} aria-hidden />
+                            )
+                          ) : (
+                            <IconArrowsSort size={13} aria-hidden className={classes.sortIdle} />
+                          )}
+                        </UnstyledButton>
+                      ) : (
+                        <span className={classes.label}>{c.label}</span>
+                      )}
+                      {(c.filterValue || c.sortValue) && (
+                        <ColumnFilter
+                          label={c.label}
+                          options={() => Array.from(new Set(rows.map((row) => columnValue(c, row))))}
+                          value={values[c.key] ?? []}
+                          onChange={(selected) => setValues({ ...values, [c.key]: selected })}
+                        />
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Πλάτος στήλης ${c.label} (βελάκια αριστερά/δεξιά, Delete για αυτόματο)`}
+                      title="Σύρετε για πλάτος · διπλό κλικ: αυτόματο"
+                      className={classes.resize}
+                      onPointerDown={startDrag(c.key)}
+                      onPointerMove={onDrag}
+                      onPointerUp={endDrag}
+                      onPointerCancel={endDrag}
+                      onDoubleClick={() => saveWidth(c.key, undefined)}
+                      onKeyDown={onResizeKey(c.key)}
+                    />
+                  </Table.Th>
+                );
+              })}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {!visible.length && (
+              <Table.Tr>
+                <Table.Td colSpan={columns.length + Number(Boolean(leading))} className={classes.noMatches}>
+                  Δεν υπάρχουν εγγραφές με αυτά τα φίλτρα.
+                </Table.Td>
+              </Table.Tr>
+            )}
+            {visible.map((r) => {
+              const activate = rowAction?.(r);
+              return (
+                <Table.Tr
+                  key={rowKey(r)}
+                  style={rowStyle?.(r)}
+                  className={activate ? classes.clickableRow : undefined}
+                  onClick={
+                    activate &&
+                    ((event) => {
+                      const target = event.target;
+                      if (
+                        target instanceof Element &&
+                        target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable]')
+                      )
+                        return;
+                      if (window.getSelection()?.toString()) return;
+                      activate();
+                    })
+                  }
+                >
+                  {leading && <Table.Td style={{ whiteSpace: 'nowrap' }}>{leading.render(r)}</Table.Td>}
+                  {columns.map((c) => (
+                    <Table.Td key={c.key} style={{ ...cellStyle(c), textAlign: c.align }}>
+                      {c.render(r)}
+                    </Table.Td>
+                  ))}
+                </Table.Tr>
               );
             })}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {sorted.map((r) => {
-            const activate = rowAction?.(r);
-            return (
-              <Table.Tr
-                key={rowKey(r)}
-                style={rowStyle?.(r)}
-                className={activate ? classes.clickableRow : undefined}
-                onClick={
-                  activate &&
-                  ((event) => {
-                    const target = event.target;
-                    if (
-                      target instanceof Element &&
-                      target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable]')
-                    )
-                      return;
-                    if (window.getSelection()?.toString()) return;
-                    activate();
-                  })
-                }
-              >
-                {leading && <Table.Td style={{ whiteSpace: 'nowrap' }}>{leading.render(r)}</Table.Td>}
-                {columns.map((c) => (
-                  <Table.Td key={c.key} style={{ ...cellStyle(c), textAlign: c.align }}>
-                    {c.render(r)}
-                  </Table.Td>
-                ))}
-              </Table.Tr>
-            );
-          })}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </div>
   );
 }

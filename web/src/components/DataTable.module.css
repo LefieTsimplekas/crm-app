@@ -89,3 +89,57 @@
     font-size: 12px;
   }
 }
+
+.tableFrame {
+  min-width: 0;
+}
+
+.columnHeading {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+}
+
+.filterIcon {
+  position: relative;
+  flex: none;
+}
+
+.filterMark {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--crm-header-accent);
+}
+
+.filterDropdown {
+  width: min(280px, calc(100vw - 20px));
+}
+
+.filterValues {
+  display: grid;
+  gap: 6px;
+  max-height: min(280px, 42vh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 3px;
+}
+
+.filterStatus {
+  margin-bottom: 4px;
+}
+
+.noMatches {
+  color: var(--mantine-color-dimmed);
+}
+
+@media print {
+  .filterIcon,
+  .filterStatus button {
+    display: none;
+  }
+}

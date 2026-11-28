@@ -9,6 +9,7 @@ import { Empty, ErrorView, Loading } from '../components/StateViews';
 import { usePref } from '../data/prefs';
 import { store } from '../data/store';
 import { useData } from '../data/useData';
+import { filterTableRows, type ColumnValues } from '../domain/columnFilters';
 import { listValues } from '../domain/derive';
 import { emailsOf, todayDay } from '../domain/text';
 import { ALL, NO_HANDLER, baseLeads, kpis, trackingRows, type TrackingRow } from '../domain/tracking';
@@ -46,6 +47,7 @@ export function TrackingPage({
   const [red] = usePref('red', 21);
   const [show, setShow] = useState<'open' | 'all'>('open');
   const [stage, setStage] = useState('');
+  const [columnValues, setColumnValues] = useState<ColumnValues>({});
   const [query, setQuery] = useState('');
 
   const years = useMemo(() => {
@@ -91,7 +93,7 @@ export function TrackingPage({
   function copyAll() {
     const seen = new Set<string>(),
       out: string[] = [];
-    for (const r of rows)
+    for (const r of filterTableRows(rows, columns, columnValues))
       for (const e of emailsOf(r.lead.company?.email))
         if (!seen.has(e.toLowerCase())) {
           seen.add(e.toLowerCase());
@@ -142,7 +144,12 @@ export function TrackingPage({
           selected={cols}
           fixed={FIXED_COLUMNS}
           defaults={DEFAULT_COLUMNS}
-          onChange={setCols}
+          onChange={(next) => {
+            setCols(next);
+            setColumnValues((current) =>
+              Object.fromEntries(Object.entries(current).filter(([key]) => next.includes(key))),
+            );
+          }}
         />
         <Button variant="default" onClick={copyAll}>
           Αντιγραφή email
@@ -184,6 +191,7 @@ export function TrackingPage({
           id="trk"
           caption={`Παρακολούθηση leads ${year}`}
           columns={columns}
+          filterState={{ values: columnValues, onChange: setColumnValues }}
           rows={rows}
           rowKey={(r) => r.lead.id}
           leading={{

@@ -70,6 +70,10 @@ export function SummaryPage() {
   ];
   const metricColumn = (key: 'current' | 'previous', label: string): Column<(typeof metrics)[number]> => ({
     ...numberColumn(key, label, (row) => row[key]),
+    filterValue: (row) => {
+      const value = row[key];
+      return value === null ? null : row.key === 'conversion' ? `${value}%` : value;
+    },
     render: (row) => {
       const value = row[key];
       const display = value === null ? '–' : row.key === 'conversion' ? `${value}%` : value;
