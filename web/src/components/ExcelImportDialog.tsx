@@ -269,9 +269,9 @@ export function ExcelImportDialog({ onClose }: { onClose: () => void }) {
       {step === 'file' && (
         <div className={classes.importPicker}>
           <FileInput
-            label="Αρχείο .xlsx ή .csv"
+            label="Αρχείο .xlsx, .xls ή .csv"
             placeholder="Επιλέξτε αρχείο"
-            accept=".xlsx,.csv"
+            accept=".xlsx,.xls,.csv"
             value={file}
             onChange={setFile}
             required

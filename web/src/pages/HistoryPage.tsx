@@ -9,7 +9,7 @@ import { formatDay, norm } from '../domain/text';
 import classes from './ListViews.module.css';
 import type { Action } from '../domain/types';
 
-const MAX_VISIBLE_ACTIONS = 600;
+const PAGE_SIZE = 100;
 
 const textColumn = (label: string, get: (action: Action) => string): Column<Action> => ({
   key: label,
@@ -24,6 +24,7 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
   const [handler, setHandler] = useState('');
   const [type, setType] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
   if (state === 'loading' || state === 'idle') return <Loading />;
   if (state === 'error') return <ErrorView message={error} onRetry={() => void store.load()} />;
@@ -94,19 +95,28 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
           label="Χρονιά lead"
           data={[{ value: '', label: 'Όλες' }, ...[...years].sort((a, b) => a - b).map(String)]}
           value={year}
-          onChange={(event) => setYear(event.currentTarget.value)}
+          onChange={(event) => {
+            setYear(event.currentTarget.value);
+            setPage(1);
+          }}
         />
         <NativeSelect
           label="Χειριστής"
           data={[{ value: '', label: 'Όλοι' }, ...new Set(handlers)]}
           value={handler}
-          onChange={(event) => setHandler(event.currentTarget.value)}
+          onChange={(event) => {
+            setHandler(event.currentTarget.value);
+            setPage(1);
+          }}
         />
         <NativeSelect
           label="Τύπος"
           data={[{ value: '', label: 'Όλοι' }, ...new Set(types)]}
           value={type}
-          onChange={(event) => setType(event.currentTarget.value)}
+          onChange={(event) => {
+            setType(event.currentTarget.value);
+            setPage(1);
+          }}
         />
         <TextInput
           className={classes.search}
@@ -114,7 +124,10 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
           type="search"
           placeholder="εταιρεία, περιγραφή, ημερομηνία…"
           value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
+          onChange={(event) => {
+            setSearch(event.currentTarget.value);
+            setPage(1);
+          }}
         />
         <span className={classes.count} aria-live="polite">
           {actions.length} ενέργειες
@@ -126,7 +139,7 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
           caption="Ιστορικό ενεργειών"
           columns={columns}
           rows={actions}
-          rowLimit={MAX_VISIBLE_ACTIONS}
+          pagination={{ page, size: PAGE_SIZE, onChange: setPage }}
           rowKey={(action) => action.id}
           rowAction={companyAction}
         />

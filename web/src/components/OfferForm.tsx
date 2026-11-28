@@ -1,5 +1,6 @@
 import { Alert, NativeSelect, NumberInput, SimpleGrid, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
 import { useRef, useState } from 'react';
+import { loadOfferBankDetails } from '../data/offerBankDetails';
 import { calculateOffer, defaultPayment, offerLines, type OfferLanguage, type OfferNumbers } from '../domain/offer';
 import { CompanyFormDialog } from './CompanyFormDialog';
 import classes from './DocumentTools.module.css';
@@ -54,7 +55,7 @@ async function printOffer(node: HTMLElement, title: string) {
   }
 }
 
-export function OfferForm({ seed, onClose }: { seed: OfferSeed; onClose: () => void }) {
+export function OfferForm({ userId, seed, onClose }: { userId: string; seed: OfferSeed; onClose: () => void }) {
   const [prefs, setPrefs] = useState(preferences);
   const [company, setCompany] = useState(seed.company ?? '');
   const [hall, setHall] = useState(seed.hall ?? '');
@@ -62,7 +63,7 @@ export function OfferForm({ seed, onClose }: { seed: OfferSeed; onClose: () => v
   const [quantities, setQuantities] = useState<OfferNumbers['quantities']>({ s1: seed.sqm ?? '' });
   const [discount, setDiscount] = useState<number | string>(0);
   const [extraDiscount, setExtraDiscount] = useState<number | string>(0);
-  const [banks, setBanks] = useState('');
+  const [banks, setBanks] = useState(() => loadOfferBankDetails(userId));
   const [error, setError] = useState('');
   const [printing, setPrinting] = useState(false);
   const documentRef = useRef<HTMLElement>(null);
@@ -203,6 +204,7 @@ export function OfferForm({ seed, onClose }: { seed: OfferSeed; onClose: () => v
           />
           <Textarea
             label="Τραπεζικά στοιχεία για αυτό το PDF (προαιρετικά)"
+            description="Οι αλλαγές εδώ ισχύουν για τη συγκεκριμένη προσφορά."
             minRows={2}
             autosize
             value={banks}
