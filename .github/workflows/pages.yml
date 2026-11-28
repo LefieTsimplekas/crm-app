@@ -1,6 +1,7 @@
 # Χτίζει και δημοσιεύει την εφαρμογή στο GitHub Pages:
-#   /crm-app/       → η τωρινή έκδοση (index.html στη ρίζα του repo)
-#   /crm-app/next/  → η νέα έκδοση React (φάκελος web/)
+#   /crm-app/        → React (web/)
+#   /crm-app/next/   → ανακατεύθυνση στην κύρια διεύθυνση
+#   /crm-app/legacy/ → εφεδρική έκδοση HTML
 name: Δημοσίευση στο GitHub Pages
 
 on:
@@ -40,11 +41,7 @@ jobs:
       - run: npm run build
       - name: Συναρμολόγηση σελίδας
         working-directory: .
-        run: |
-          mkdir -p _site/next
-          cp index.html manifest.webmanifest sw.js _site/
-          cp -r icons img _site/
-          cp -r web/dist/. _site/next/
+        run: bash .github/scripts/assemble-pages.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
