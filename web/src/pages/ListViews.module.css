@@ -84,6 +84,7 @@
 
 .companyName {
   color: inherit;
+  font-size: inherit;
   text-align: left;
   font-weight: 700;
 }

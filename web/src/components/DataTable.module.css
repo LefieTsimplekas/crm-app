@@ -69,6 +69,12 @@
   vertical-align: top;
 }
 
+.companyCell {
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .table th {
   padding-inline-end: 14px;
   font-size: 13px;

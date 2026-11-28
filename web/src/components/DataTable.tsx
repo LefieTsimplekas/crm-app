@@ -247,7 +247,11 @@ export function DataTable<T>({
                 >
                   {leading && <Table.Td style={{ whiteSpace: 'nowrap' }}>{leading.render(r)}</Table.Td>}
                   {columns.map((c) => (
-                    <Table.Td key={c.key} style={{ ...cellStyle(c), textAlign: c.align }}>
+                    <Table.Td
+                      key={c.key}
+                      className={c.label === 'Εταιρεία' ? classes.companyCell : undefined}
+                      style={{ ...cellStyle(c), textAlign: c.align }}
+                    >
                       {c.render(r)}
                     </Table.Td>
                   ))}
