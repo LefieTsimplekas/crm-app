@@ -55,7 +55,7 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
     minWidth: 190,
     maxWidth: 300,
     render: (r) => (
-      <Text fz="sm" fw={600}>
+      <Text fz="inherit" fw={600}>
         {r.lead.companyName}
       </Text>
     ),
