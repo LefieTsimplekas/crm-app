@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import type { ReportPreferences } from '../domain/reportMetrics';
 import { supabase } from './supabase';
 
 /**
@@ -14,6 +15,7 @@ export interface Prefs {
   me?: string;
   orange?: number;
   red?: number;
+  report?: ReportPreferences;
 }
 const LS_KEY = 'leadscrm:v2';
 let prefs: Prefs = read();
