@@ -101,6 +101,7 @@ export function buildReport(
 
   return {
     current,
+    yearLeads: leads.filter((lead) => lead.year === year),
     previous,
     stages,
     actions,

@@ -8,10 +8,12 @@ import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
 import { buildReport, reportPeriods, reportRange, type ReportPeriod } from '../domain/report';
+import { defaultReportPreferences, measureReport } from '../domain/reportMetrics';
 import { formatDay } from '../domain/text';
 import type { Action, Lead } from '../domain/types';
 import shared from './ListViews.module.css';
 import classes from './ReportPage.module.css';
+import { ReportCustomize } from './ReportCustomize';
 import { ReportShare } from './ReportShare';
 
 const maxOverdue = 60;
@@ -35,11 +37,14 @@ function ReportSection({ title, children }: { title: string; children: ReactNode
   );
 }
 
-function ReportCards({ cards }: { cards: { label: string; value: number | string; comparison?: string }[] }) {
+type ReportCard = { id: string; label: string; value: number | string; comparison?: string };
+
+function ReportCards({ cards }: { cards: ReportCard[] }) {
+  if (!cards.length) return null;
   return (
     <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="sm" data-report-cards>
-      {cards.map(({ label, value, comparison }) => (
-        <Paper key={label} p="sm" withBorder className={classes.card}>
+      {cards.map(({ id, label, value, comparison }) => (
+        <Paper key={id} p="sm" withBorder className={classes.card}>
           <Text fw={700} fz="xl" ff="heading">
             {value}
           </Text>
@@ -71,6 +76,8 @@ export function ReportPage({ email }: { email: string }) {
   const { state, error, data, derived } = useData();
   const [preferredYear] = usePref('year', 0);
   const [threshold] = usePref('red', 21);
+  const [preferences, setPreferences] = usePref('report', defaultReportPreferences);
+  const [customizing, setCustomizing] = useState(false);
   const [selectedYear, setYear] = useState<number>();
   const [handler, setHandler] = useState('');
   const [period, setPeriod] = useState<ReportPeriod>('7');
@@ -94,6 +101,50 @@ export function ReportPage({ email }: { email: string }) {
   const handlerOptions = [...new Set(listValues(data.lists, 'Χειριστής'))].filter((name) => !name.includes(','));
   const stageMax = Math.max(1, ...stages.map((stage) => stage.current));
   const comparison = (value: number | string) => `${year - 1}: ${value}`;
+
+  const hidden = new Set(preferences.hidden);
+  const show = (id: string) => !hidden.has(id);
+  const yearCards = (
+    [
+      { id: 'leads', label: 'Leads', value: current.total, comparison: comparison(previous.total) },
+      { id: 'open', label: 'Ανοιχτά', value: report.open },
+      { id: 'exhibitors', label: 'Εκθέτες', value: current.exhibitors, comparison: comparison(previous.exhibitors) },
+      { id: 'sponsors', label: 'Χορηγοί', value: current.sponsors, comparison: comparison(previous.sponsors) },
+      {
+        id: 'cancellations',
+        label: 'Ακυρώσεις',
+        value: current.cancellations,
+        comparison: comparison(previous.cancellations),
+      },
+      {
+        id: 'sqm',
+        label: 'Τ.μ. εκθετών',
+        value: formatNumber.format(current.sqm),
+        comparison: comparison(formatNumber.format(previous.sqm)),
+      },
+      {
+        id: 'conversion',
+        label: 'Μετατροπή',
+        value: conversion(current.conversion),
+        comparison: comparison(conversion(previous.conversion)),
+      },
+    ] satisfies ReportCard[]
+  ).filter(({ id }) => show(id));
+  const activityCards = (
+    [
+      { id: 'actions', label: 'Ενέργειες', value: actions.length },
+      { id: 'contacted', label: 'Εταιρείες με επαφή', value: report.contacted },
+      { id: 'newLeads', label: 'Νέα leads', value: newLeads.length },
+      { id: 'overdue', label: `Ανοιχτά ${threshold}+ ημ. χωρίς επαφή`, value: overdue.length },
+      { id: 'noContact', label: 'Ανοιχτά χωρίς καμία επαφή', value: report.noContact },
+    ] satisfies ReportCard[]
+  ).filter(({ id }) => show(id));
+  const custom = preferences.metrics
+    .filter(({ id }) => show(id))
+    .map((metric) => ({
+      metric,
+      ...measureReport(metric, report, handler),
+    }));
 
   return (
     <Stack gap="md">
@@ -133,6 +184,9 @@ export function ReportPage({ email }: { email: string }) {
           onChange={(event) => setHandler(event.currentTarget.value)}
         />
         <Group align="flex-end">
+          <Button variant="default" onClick={() => setCustomizing(true)}>
+            Προσαρμογή αναφοράς
+          </Button>
           <Button onClick={() => printReport(year, range.from, range.to)}>Αποθήκευση PDF / Εκτύπωση</Button>
           <ReportShare
             report={reportElement}
@@ -140,6 +194,19 @@ export function ReportPage({ email }: { email: string }) {
           />
         </Group>
       </div>
+      {customizing && (
+        <ReportCustomize
+          value={preferences}
+          onClose={() => setCustomizing(false)}
+          onSave={(next) => {
+            setPreferences(next);
+            setCustomizing(false);
+          }}
+          halls={[...listValues(data.lists, 'Hall'), ...report.yearLeads.map((lead) => lead.row.hall ?? '')]}
+          stages={[...listValues(data.lists, 'Πορεία ενδιαφέροντος'), ...report.yearLeads.map((lead) => lead.stage)]}
+          types={[...listValues(data.lists, 'Τύπος ενέργειας'), ...actions.map((action) => action.type)]}
+        />
+      )}
       <Stack component="article" gap="lg" className={classes.report} ref={reportElement}>
         <div>
           <Title order={2}>
@@ -152,119 +219,133 @@ export function ReportPage({ email }: { email: string }) {
             {email && ` από ${email}`}
           </Text>
         </div>
-        <ReportSection title={`Εικόνα χρονιάς ${year}`}>
-          <ReportCards
-            cards={[
-              { label: 'Leads', value: current.total, comparison: comparison(previous.total) },
-              { label: 'Ανοιχτά', value: report.open },
-              { label: 'Εκθέτες', value: current.exhibitors, comparison: comparison(previous.exhibitors) },
-              { label: 'Χορηγοί', value: current.sponsors, comparison: comparison(previous.sponsors) },
-              { label: 'Ακυρώσεις', value: current.cancellations, comparison: comparison(previous.cancellations) },
-              {
-                label: 'Τ.μ. εκθετών',
-                value: formatNumber.format(current.sqm),
-                comparison: comparison(formatNumber.format(previous.sqm)),
-              },
-              {
-                label: 'Μετατροπή',
-                value: conversion(current.conversion),
-                comparison: comparison(conversion(previous.conversion)),
-              },
-            ]}
-          />
-        </ReportSection>
-        <ReportSection title="Δραστηριότητα περιόδου">
-          <ReportCards
-            cards={[
-              { label: 'Ενέργειες', value: actions.length },
-              { label: 'Εταιρείες με επαφή', value: report.contacted },
-              { label: 'Νέα leads', value: newLeads.length },
-              { label: `Ανοιχτά ${threshold}+ ημ. χωρίς επαφή`, value: overdue.length },
-              { label: 'Ανοιχτά χωρίς καμία επαφή', value: report.noContact },
-            ]}
-          />
-          {handlers.length > 0 && (
-            <DataTable<(typeof handlers)[number]>
-              id="rh"
-              caption="Δραστηριότητα ανά χειριστή"
-              rows={handlers}
-              rowKey={(row) => row.label}
-              columns={[
-                labelColumn('Χειριστής'),
-                numberColumn('actions', 'Ενέργειες', (row) => row.actions),
-                numberColumn('companies', 'Εταιρείες', (row) => row.companies),
-                ...types.map((type) =>
-                  numberColumn<(typeof handlers)[number]>(`type:${type}`, type, (row) => row.byType.get(type) ?? 0),
-                ),
-                numberColumn('open', 'Ανοιχτά leads', (row) => row.open),
-                numberColumn('overdue', 'Καθυστερημένα', (row) => row.overdue),
-              ]}
+        {custom.length > 0 && (
+          <ReportSection title="Δικές μου μετρήσεις">
+            <ReportCards
+              cards={custom.map(({ metric, total }) => ({
+                id: metric.id,
+                label: metric.label,
+                value: metric.calculation === 'sqm' ? `${formatNumber.format(total)} τ.μ.` : formatNumber.format(total),
+              }))}
             />
-          )}
-        </ReportSection>
-        <ReportSection title={`Pipeline ${year}`}>
-          {stages.length ? (
-            <DataTable<(typeof stages)[number]>
-              id="report-pipeline"
-              caption="Pipeline ανά στάδιο"
-              rows={stages}
-              rowKey={(row) => row.label}
-              columns={[
-                {
-                  ...labelColumn<(typeof stages)[number]>('Πορεία'),
-                  render: (row) => (
-                    <Stack gap={4}>
-                      <Text size="sm">{row.label}</Text>
-                      <Progress value={(100 * row.current) / stageMax} size="xs" aria-label={row.label} />
-                    </Stack>
+            {custom
+              .filter(({ groups }) => groups.length > 0)
+              .map(({ metric, groups }) => (
+                <ReportSection key={metric.id} title={metric.label}>
+                  <DataTable<(typeof groups)[number]>
+                    id={`report-metric-${metric.id}`}
+                    caption={metric.label}
+                    rows={groups}
+                    rowKey={(row) => row.label}
+                    columns={[
+                      labelColumn('Χειριστής'),
+                      numberColumn(
+                        'value',
+                        metric.label,
+                        (row) => row.value,
+                        metric.calculation === 'sqm' ? ' τ.μ.' : '',
+                      ),
+                    ]}
+                  />
+                </ReportSection>
+              ))}
+          </ReportSection>
+        )}
+        {yearCards.length > 0 && (
+          <ReportSection title={`Εικόνα χρονιάς ${year}`}>
+            <ReportCards cards={yearCards} />
+          </ReportSection>
+        )}
+        {(activityCards.length > 0 || (show('handlers') && handlers.length > 0)) && (
+          <ReportSection title="Δραστηριότητα περιόδου">
+            <ReportCards cards={activityCards} />
+            {show('handlers') && handlers.length > 0 && (
+              <DataTable<(typeof handlers)[number]>
+                id="rh"
+                caption="Δραστηριότητα ανά χειριστή"
+                rows={handlers}
+                rowKey={(row) => row.label}
+                columns={[
+                  labelColumn('Χειριστής'),
+                  numberColumn('actions', 'Ενέργειες', (row) => row.actions),
+                  numberColumn('companies', 'Εταιρείες', (row) => row.companies),
+                  ...types.map((type) =>
+                    numberColumn<(typeof handlers)[number]>(`type:${type}`, type, (row) => row.byType.get(type) ?? 0),
                   ),
-                },
-                numberColumn('current', String(year), (row) => row.current),
-                numberColumn('previous', String(year - 1), (row) => row.previous),
-                numberColumn('sqm', 'Τ.μ.', (row) => row.sqm),
-              ]}
-            />
-          ) : (
-            <Text size="sm" c="dimmed">
-              Δεν έχουν οριστεί στάδια ενδιαφέροντος.
-            </Text>
-          )}
-        </ReportSection>
-        <ReportSection title={`Θέλουν επαφή (${overdue.length})`}>
-          {overdue.length ? (
-            <DataTable<(typeof overdue)[number]>
-              id="rl"
-              caption="Leads που θέλουν επικοινωνία"
-              rows={overdue.slice(0, maxOverdue)}
-              rowKey={(row) => row.lead.id}
-              columns={[
-                textColumn('Εταιρεία', (row) => row.lead.companyName),
-                textColumn('Χειριστής', (row) => row.lead.handler),
-                textColumn('Πορεία', (row) => row.lead.stage),
-                {
-                  ...textColumn<(typeof overdue)[number]>(
-                    'Τελευταία επαφή',
-                    (row) => formatDay(row.lead.lastDay) || 'καμία',
-                  ),
-                  filterValue: (row) => formatDay(row.lead.lastDay) || 'καμία',
-                  sortValue: (row) => row.lead.lastDay || null,
-                },
-                numberColumn('days', 'Ημέρες', (row) => row.days),
-                textColumn('Τι έγινε τελευταία', (row) => row.lead.lastDescription),
-              ]}
-            />
-          ) : (
-            <Text size="sm" c="dimmed">
-              Κανένα ανοιχτό lead δεν έχει μείνει {threshold}+ ημέρες χωρίς επαφή.
-            </Text>
-          )}
-          {overdue.length > maxOverdue && (
-            <Text size="xs" c="dimmed">
-              …και {overdue.length - maxOverdue} ακόμα στην Παρακολούθηση.
-            </Text>
-          )}
-        </ReportSection>
-        {newLeads.length > 0 && (
+                  numberColumn('open', 'Ανοιχτά leads', (row) => row.open),
+                  numberColumn('overdue', 'Καθυστερημένα', (row) => row.overdue),
+                ]}
+              />
+            )}
+          </ReportSection>
+        )}
+        {show('pipeline') && (
+          <ReportSection title={`Pipeline ${year}`}>
+            {stages.length ? (
+              <DataTable<(typeof stages)[number]>
+                id="report-pipeline"
+                caption="Pipeline ανά στάδιο"
+                rows={stages}
+                rowKey={(row) => row.label}
+                columns={[
+                  {
+                    ...labelColumn<(typeof stages)[number]>('Πορεία'),
+                    render: (row) => (
+                      <Stack gap={4}>
+                        <Text size="sm">{row.label}</Text>
+                        <Progress value={(100 * row.current) / stageMax} size="xs" aria-label={row.label} />
+                      </Stack>
+                    ),
+                  },
+                  numberColumn('current', String(year), (row) => row.current),
+                  numberColumn('previous', String(year - 1), (row) => row.previous),
+                  numberColumn('sqm', 'Τ.μ.', (row) => row.sqm),
+                ]}
+              />
+            ) : (
+              <Text size="sm" c="dimmed">
+                Δεν έχουν οριστεί στάδια ενδιαφέροντος.
+              </Text>
+            )}
+          </ReportSection>
+        )}
+        {show('followUp') && (
+          <ReportSection title={`Θέλουν επαφή (${overdue.length})`}>
+            {overdue.length ? (
+              <DataTable<(typeof overdue)[number]>
+                id="rl"
+                caption="Leads που θέλουν επικοινωνία"
+                rows={overdue.slice(0, maxOverdue)}
+                rowKey={(row) => row.lead.id}
+                columns={[
+                  textColumn('Εταιρεία', (row) => row.lead.companyName),
+                  textColumn('Χειριστής', (row) => row.lead.handler),
+                  textColumn('Πορεία', (row) => row.lead.stage),
+                  {
+                    ...textColumn<(typeof overdue)[number]>(
+                      'Τελευταία επαφή',
+                      (row) => formatDay(row.lead.lastDay) || 'καμία',
+                    ),
+                    filterValue: (row) => formatDay(row.lead.lastDay) || 'καμία',
+                    sortValue: (row) => row.lead.lastDay || null,
+                  },
+                  numberColumn('days', 'Ημέρες', (row) => row.days),
+                  textColumn('Τι έγινε τελευταία', (row) => row.lead.lastDescription),
+                ]}
+              />
+            ) : (
+              <Text size="sm" c="dimmed">
+                Κανένα ανοιχτό lead δεν έχει μείνει {threshold}+ ημέρες χωρίς επαφή.
+              </Text>
+            )}
+            {overdue.length > maxOverdue && (
+              <Text size="xs" c="dimmed">
+                …και {overdue.length - maxOverdue} ακόμα στην Παρακολούθηση.
+              </Text>
+            )}
+          </ReportSection>
+        )}
+        {show('newLeadTable') && newLeads.length > 0 && (
           <ReportSection title={`Νέα leads περιόδου (${newLeads.length})`}>
             <DataTable<Lead>
               id="rn"
@@ -281,36 +362,38 @@ export function ReportPage({ email }: { email: string }) {
             />
           </ReportSection>
         )}
-        <ReportSection title={`Ενέργειες περιόδου (${actions.length})`}>
-          {actions.length ? (
-            <DataTable<Action>
-              id="ra"
-              caption="Ενέργειες περιόδου"
-              rows={actions.slice(0, maxActions)}
-              rowKey={(row) => row.id}
-              columns={[
-                {
-                  ...textColumn<Action>('Ημερομηνία', (row) => formatDay(row.day)),
-                  filterValue: (row) => formatDay(row.day),
-                  sortValue: (row) => row.day || null,
-                },
-                textColumn('Εταιρεία', (row) => row.companyName),
-                textColumn('Τύπος', (row) => row.type),
-                textColumn('Περιγραφή', (row) => row.description),
-                textColumn('Χειριστής', (row) => row.handler),
-              ]}
-            />
-          ) : (
-            <Text size="sm" c="dimmed">
-              Καμία ενέργεια στην περίοδο.
-            </Text>
-          )}
-          {actions.length > maxActions && (
-            <Text size="xs" c="dimmed">
-              Εμφανίζονται οι {maxActions} πιο πρόσφατες ενέργειες.
-            </Text>
-          )}
-        </ReportSection>
+        {show('actionTable') && (
+          <ReportSection title={`Ενέργειες περιόδου (${actions.length})`}>
+            {actions.length ? (
+              <DataTable<Action>
+                id="ra"
+                caption="Ενέργειες περιόδου"
+                rows={actions.slice(0, maxActions)}
+                rowKey={(row) => row.id}
+                columns={[
+                  {
+                    ...textColumn<Action>('Ημερομηνία', (row) => formatDay(row.day)),
+                    filterValue: (row) => formatDay(row.day),
+                    sortValue: (row) => row.day || null,
+                  },
+                  textColumn('Εταιρεία', (row) => row.companyName),
+                  textColumn('Τύπος', (row) => row.type),
+                  textColumn('Περιγραφή', (row) => row.description),
+                  textColumn('Χειριστής', (row) => row.handler),
+                ]}
+              />
+            ) : (
+              <Text size="sm" c="dimmed">
+                Καμία ενέργεια στην περίοδο.
+              </Text>
+            )}
+            {actions.length > maxActions && (
+              <Text size="xs" c="dimmed">
+                Εμφανίζονται οι {maxActions} πιο πρόσφατες ενέργειες.
+              </Text>
+            )}
+          </ReportSection>
+        )}
       </Stack>
     </Stack>
   );
