@@ -94,14 +94,29 @@ export function SettingsPage() {
   if (state === 'error') return <ErrorView message={error} onRetry={() => void store.load()} />;
 
   const handlers = [...new Set(listValues(data.lists, 'Χειριστής').filter((name) => !name.includes(',')))];
-  const listNames = Object.keys(data.lists).filter((name) => name !== 'Ναι/Όχι' && name !== 'Χειριστής');
+  const preferredOrder = [
+    'Πορεία ενδιαφέροντος',
+    'Hall',
+    'Χορηγία',
+    'Λόγος ακύρωσης',
+    'Προέλευση',
+    'Tellody',
+    'Χειριστής',
+    'Χρονιά',
+    'Τύπος ενέργειας',
+    'FG/RET',
+    'Κλάδος',
+  ];
+  const listNames = [...new Set([...preferredOrder, ...Object.keys(data.lists)])].filter(
+    (name) => name !== 'Ναι/Όχι' && Object.hasOwn(data.lists, name),
+  );
 
   return (
     <Stack gap="lg">
       <div className={classes.sections}>
         <PersonalSettings handlers={handlers} />
         <Stack>
-          <OptionList label="Χειριστής" values={data.lists['Χειριστής'] ?? []} />
+          <OptionList label="Χειριστής" values={data.lists['Χειριστής'] ?? []} addOnly />
           <Text size="sm" c="dimmed">
             Ο λογαριασμός σύνδεσης του χειριστή δημιουργείται ξεχωριστά στο Supabase Authentication.
           </Text>
@@ -118,6 +133,11 @@ export function SettingsPage() {
         <Title order={2} size="h4">
           Λίστες επιλογών
         </Title>
+        <Text size="sm" c="dimmed">
+          Στην «Πορεία ενδιαφέροντος» η 6η τιμή σημαίνει επιτυχία και η 7η απώλεια. Στη «Χορηγία» οι δύο πρώτες τιμές
+          σημαίνουν χορηγία σε εξέλιξη και η 3η κλεισμένη χορηγία. Η μετονομασία ενημερώνει και τις εγγραφές που
+          χρησιμοποιούν την τιμή. Η αφαίρεση τη βγάζει από τη λίστα. Οι τιμές με ειδική σημασία προστατεύονται.
+        </Text>
         {listNames.length ? (
           <div className={classes.optionLists}>
             {listNames.map((name) => (

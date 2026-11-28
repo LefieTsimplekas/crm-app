@@ -141,7 +141,8 @@
 }
 
 .optionLists {
-  gap: 12px;
+  align-items: stretch;
+  gap: 20px 12px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 }
 
