@@ -1,0 +1,12 @@
+.linkInput {
+  flex: 1 1 20rem;
+  max-width: 52rem;
+}
+
+.viewer {
+  width: 100%;
+  height: max(26rem, 70vh);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+}

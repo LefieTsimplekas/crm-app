@@ -16,6 +16,7 @@ import { ExcelImportDialog } from './components/ExcelImportDialog';
 import { OfferForm } from './components/OfferForm';
 import { LeadForm } from './components/LeadForm';
 import { CompaniesPage } from './pages/CompaniesPage';
+import { FloorPlansPage } from './pages/FloorPlansPage';
 import { HelpPage } from './pages/HelpPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ReportPage } from './pages/ReportPage';
@@ -29,6 +30,7 @@ const NAV: NavItem[] = [
   { id: 'history', label: 'Ενέργειες' },
   { id: 'summary', label: 'Σύνοψη' },
   { id: 'report', label: 'Αναφορά' },
+  { id: 'floor-plans', label: 'Κατόψεις' },
   { id: 'settings', label: 'Ρυθμίσεις' },
   { id: 'help', label: 'Οδηγίες' },
 ];
@@ -137,6 +139,8 @@ export function App() {
         <SummaryPage />
       ) : page.id === 'report' ? (
         <ReportPage email={session.user.email ?? ''} />
+      ) : page.id === 'floor-plans' ? (
+        <FloorPlansPage key={session.user.id} />
       ) : page.id === 'settings' ? (
         <SettingsPage userId={session.user.id} />
       ) : (
