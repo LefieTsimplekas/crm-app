@@ -1,4 +1,4 @@
-import { Button, Group, Table, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Button, Group, Pagination, Table, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconArrowsSort, IconSortAscending, IconSortDescending } from '@tabler/icons-react';
 import {
   useMemo,
@@ -29,7 +29,7 @@ interface Props<T> {
   rows: T[];
   rowKey: (row: T) => string | number;
   filterState?: { values: ColumnValues; onChange: (values: ColumnValues) => void };
-  rowLimit?: number;
+  pagination?: { page: number; size: number; onChange: (page: number) => void };
   rowAction?: (row: T) => (() => void) | undefined;
   rowStyle?: (row: T) => CSSProperties | undefined;
   /** στήλη στην αρχή κάθε γραμμής (π.χ. κουμπιά), χωρίς ταξινόμηση */
@@ -48,7 +48,7 @@ export function DataTable<T>({
   leading,
   rowAction,
   filterState,
-  rowLimit,
+  pagination,
 }: Props<T>) {
   const [localValues, setLocalValues] = useState<ColumnValues>({});
   const values = filterState?.values ?? localValues;
@@ -78,9 +78,18 @@ export function DataTable<T>({
       })
       .map((x) => x.r);
   }, [filtered, columns, sort]);
-  const visible = rowLimit === undefined ? sorted : sorted.slice(0, rowLimit);
+  const totalPages = pagination ? Math.ceil(sorted.length / pagination.size) : 1;
+  const page = pagination ? Math.min(pagination.page, Math.max(totalPages, 1)) : 1;
+  const offset = pagination ? (page - 1) * pagination.size : 0;
+  const visible = pagination ? sorted.slice(offset, offset + pagination.size) : sorted;
+
+  function changeFilters(next: ColumnValues) {
+    setValues(next);
+    pagination?.onChange(1);
+  }
 
   function toggleSort(key: string) {
+    pagination?.onChange(1);
     const rest = Object.fromEntries(Object.entries(sorts).filter(([k]) => k !== id));
     if (!sort || sort.key !== key) setSorts({ ...rest, [id]: { key, dir: 1 } });
     else if (sort.dir === 1) setSorts({ ...rest, [id]: { key, dir: -1 } });
@@ -131,15 +140,15 @@ export function DataTable<T>({
 
   return (
     <div className={classes.tableFrame}>
-      {(hasFilters || visible.length < sorted.length) && (
+      {(hasFilters || totalPages > 1) && (
         <Group className={classes.filterStatus} gap="xs" justify="space-between">
           <Text size="xs" c="dimmed" role="status">
-            {visible.length < sorted.length
-              ? `Εμφανίζονται ${visible.length} από ${sorted.length} εγγραφές`
+            {totalPages > 1
+              ? `Εγγραφές ${offset + 1}–${offset + visible.length} από ${sorted.length}`
               : `${sorted.length} από ${rows.length} εγγραφές`}
           </Text>
           {hasFilters && (
-            <Button variant="subtle" size="compact-xs" onClick={() => setValues({})}>
+            <Button variant="subtle" size="compact-xs" onClick={() => changeFilters({})}>
               Καθαρισμός φίλτρων στηλών
             </Button>
           )}
@@ -186,7 +195,7 @@ export function DataTable<T>({
                           label={c.label}
                           options={() => Array.from(new Set(rows.map((row) => columnValue(c, row))))}
                           value={values[c.key] ?? []}
-                          onChange={(selected) => setValues({ ...values, [c.key]: selected })}
+                          onChange={(selected) => changeFilters({ ...values, [c.key]: selected })}
                         />
                       )}
                     </div>
@@ -248,6 +257,21 @@ export function DataTable<T>({
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
+      {pagination && totalPages > 1 && (
+        <Pagination
+          className={classes.pagination}
+          aria-label="Σελίδες ιστορικού"
+          total={totalPages}
+          value={page}
+          onChange={pagination.onChange}
+          size="sm"
+          siblings={0}
+          getControlProps={(control) => ({
+            'aria-label': control === 'previous' ? 'Προηγούμενη σελίδα' : 'Επόμενη σελίδα',
+          })}
+          getItemProps={(number) => ({ 'aria-label': `Σελίδα ${number}` })}
+        />
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { listValues } from '../domain/derive';
 import classes from './ListViews.module.css';
 import { CountryCleanup } from './settings/CountryCleanup';
 import { DatabaseUsage } from './settings/DatabaseUsage';
+import { OfferBankSettings } from './settings/OfferBankSettings';
 import { OptionList } from './settings/OptionList';
 import { PasswordSettings } from './settings/PasswordSettings';
 import { SectorBulk } from './settings/SectorBulk';
@@ -87,7 +88,7 @@ function PersonalSettings({ handlers }: { handlers: string[] }) {
   );
 }
 
-export function SettingsPage() {
+export function SettingsPage({ userId }: { userId: string }) {
   const { state, error, data } = useData();
 
   if (state === 'idle' || state === 'loading') return <Loading />;
@@ -129,6 +130,7 @@ export function SettingsPage() {
       </div>
       <CountryCleanup />
       <SectorBulk />
+      <OfferBankSettings userId={userId} key={userId} />
       <Stack gap="sm">
         <Title order={2} size="h4">
           Λίστες επιλογών

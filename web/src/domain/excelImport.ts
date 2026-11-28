@@ -32,7 +32,25 @@ export async function readImportFile(file: File): Promise<ImportSheet[]> {
     if (error) throw new Error('Το CSV έχει εντοπισμένο πρόβλημα στα εισαγωγικά.');
     return [{ name: 'CSV', rows: result.data }];
   }
-  if (!/\.xlsx$/i.test(file.name)) throw new Error('Επιλέξτε αρχείο .xlsx ή .csv.');
+  if (/\.xls$/i.test(file.name)) {
+    const [{ read, set_cptable, utils }, codepages, bytes] = await Promise.all([
+      import('xlsx'),
+      import('xlsx/dist/cpexcel'),
+      file.arrayBuffer(),
+    ]);
+    set_cptable(codepages);
+    const workbook = read(bytes, { type: 'array' });
+    return workbook.SheetNames.map((name) => ({
+      name,
+      rows: utils.sheet_to_json<string[]>(workbook.Sheets[name], {
+        header: 1,
+        raw: false,
+        defval: '',
+        blankrows: true,
+      }),
+    }));
+  }
+  if (!/\.xlsx$/i.test(file.name)) throw new Error('Επιλέξτε αρχείο .xlsx, .xls ή .csv.');
   const { default: readWorkbook } = await import('read-excel-file/browser');
   return (await readWorkbook(file)).map(({ sheet, data }) => ({
     name: sheet,

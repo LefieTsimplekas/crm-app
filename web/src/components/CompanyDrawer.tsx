@@ -32,10 +32,12 @@ function Field({ label, children, full }: { label: string; children: ReactNode; 
 }
 
 export function CompanyDrawer({
+  userId,
   opened,
   company,
   onClose,
 }: {
+  userId: string;
   opened: boolean;
   company?: Company;
   onClose: () => void;
@@ -342,6 +344,7 @@ export function CompanyDrawer({
       )}
       {company && activeEditor?.kind === 'offer' && (
         <OfferForm
+          userId={userId}
           seed={{
             company: company.name,
             hall: activeEditor.lead.hall ?? '',

@@ -138,11 +138,13 @@ export function App() {
       ) : page.id === 'report' ? (
         <ReportPage email={session.user.email ?? ''} />
       ) : page.id === 'settings' ? (
-        <SettingsPage />
+        <SettingsPage userId={session.user.id} />
       ) : (
         <HelpPage />
       )}
-      {documentTool === 'offer' && <OfferForm seed={{}} onClose={() => setDocumentTool(null)} />}
+      {documentTool === 'offer' && (
+        <OfferForm key={session.user.id} userId={session.user.id} seed={{}} onClose={() => setDocumentTool(null)} />
+      )}
       {documentTool === 'import' && <ExcelImportDialog onClose={() => setDocumentTool(null)} />}
       {creatingLead && (
         <LeadForm
@@ -165,6 +167,7 @@ export function App() {
         />
       )}
       <CompanyDrawer
+        userId={session.user.id}
         opened={selected !== null}
         company={selected ? derived.companies.get(selected.code) : undefined}
         onClose={() => setSelection(null)}
