@@ -1,5 +1,5 @@
 import { Button, Group, NativeSelect, Paper, Progress, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { DataTable, type Column } from '../components/DataTable';
 import { labelColumn, numberColumn } from '../components/metricColumns';
 import { ErrorView, Loading } from '../components/StateViews';
@@ -12,6 +12,7 @@ import { formatDay } from '../domain/text';
 import type { Action, Lead } from '../domain/types';
 import shared from './ListViews.module.css';
 import classes from './ReportPage.module.css';
+import { ReportShare } from './ReportShare';
 
 const maxOverdue = 60;
 const maxActions = 300;
@@ -36,7 +37,7 @@ function ReportSection({ title, children }: { title: string; children: ReactNode
 
 function ReportCards({ cards }: { cards: { label: string; value: number | string; comparison?: string }[] }) {
   return (
-    <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="sm">
+    <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="sm" data-report-cards>
       {cards.map(({ label, value, comparison }) => (
         <Paper key={label} p="sm" withBorder className={classes.card}>
           <Text fw={700} fz="xl" ff="heading">
@@ -75,6 +76,7 @@ export function ReportPage({ email }: { email: string }) {
   const [period, setPeriod] = useState<ReportPeriod>('7');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
+  const reportElement = useRef<HTMLDivElement>(null);
 
   if (state === 'idle' || state === 'loading') return <Loading />;
   if (state === 'error') return <ErrorView message={error} onRetry={() => void store.load()} />;
@@ -132,9 +134,13 @@ export function ReportPage({ email }: { email: string }) {
         />
         <Group align="flex-end">
           <Button onClick={() => printReport(year, range.from, range.to)}>Αποθήκευση PDF / Εκτύπωση</Button>
+          <ReportShare
+            report={reportElement}
+            title={`Αναφορά leads ${year} ${inputDay(range.from)} έως ${inputDay(range.to)}`}
+          />
         </Group>
       </div>
-      <Stack component="article" gap="lg" className={classes.report}>
+      <Stack component="article" gap="lg" className={classes.report} ref={reportElement}>
         <div>
           <Title order={2}>
             Αναφορά leads {year}
