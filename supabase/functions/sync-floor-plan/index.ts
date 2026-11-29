@@ -44,7 +44,11 @@ Deno.serve(async (request) => {
   }
 
   const pdf = new Blob(chunks, { type: 'application/pdf' });
-  if ((await pdf.slice(0, 5).text()) !== '%PDF-') return new Response('Invalid PDF.', { status: 422 });
+  const header = await pdf.slice(0, 5).text();
+  const trailer = await pdf.slice(Math.max(0, pdf.size - 1024)).text();
+  if (header !== '%PDF-' || !trailer.includes('%%EOF')) {
+    return new Response('Incomplete or invalid PDF.', { status: 422 });
+  }
   const url = Deno.env.get('SUPABASE_URL');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !serviceKey) return new Response('Storage is not configured.', { status: 503 });
