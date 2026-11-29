@@ -14,7 +14,8 @@ type SavedOffer = Pick<OfferNumbers, 'prices' | 'registration' | 'vat'> & {
   valid: number | string;
   payment: Partial<Record<OfferLanguage, string>>;
 };
-const storageKey = 'leadscrm:offer-react';
+const demo = import.meta.env.MODE === 'demo';
+const storageKey = demo ? 'leadscrm:demo:offer' : 'leadscrm:offer-react';
 
 function preferences(): SavedOffer {
   const defaults: SavedOffer = {
@@ -71,7 +72,7 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
   const en = prefs.language === 'en';
   const lang = en ? 'en-GB' : 'el-GR';
   const money = (value: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR' }).format(value);
-  const title = en ? 'FINANCIAL OFFER' : 'ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ';
+  const title = (en ? 'FINANCIAL OFFER' : 'ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ') + (demo ? ' · DEMO' : '');
 
   async function print() {
     if (!documentRef.current || printing) return;

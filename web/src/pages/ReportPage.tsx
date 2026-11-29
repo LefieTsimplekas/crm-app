@@ -149,6 +149,7 @@ export function ReportPage({ email }: { email: string }) {
       ...measureReport(metric, report, handler),
     }));
 
+  const demo = import.meta.env.MODE === 'demo';
   const reportTitle = `Αναφορά leads ${year} ${inputDay(range.from)} έως ${inputDay(range.to)}`;
 
   return (
@@ -194,7 +195,7 @@ export function ReportPage({ email }: { email: string }) {
           </Button>
           <Button onClick={() => printReport(year, range.from, range.to)}>Αποθήκευση PDF / Εκτύπωση</Button>
           <ReportShare report={reportElement} title={reportTitle} />
-          <ReportEmail report={reportElement} title={reportTitle} />
+          {!demo && <ReportEmail report={reportElement} title={reportTitle} />}
         </Group>
       </div>
       {customizing && (
@@ -214,6 +215,7 @@ export function ReportPage({ email }: { email: string }) {
         <div>
           <Title order={2}>
             Αναφορά leads {year}
+            {demo ? ' · DEMO' : ''}
             {handler && ` – ${handler}`}
           </Title>
           <Text c="dimmed" size="sm">

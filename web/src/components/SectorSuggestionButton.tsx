@@ -35,6 +35,8 @@ export function SectorSuggestionButton({
     }
   }
 
+  if (import.meta.env.MODE === 'demo') return null;
+
   return (
     <>
       <Group gap="xs">

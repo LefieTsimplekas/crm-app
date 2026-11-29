@@ -13,7 +13,7 @@ interface Props {
   items: NavItem[];
   current: string;
   onNavigate: (id: string) => void;
-  onLogout: () => void;
+  onLogout?: () => void;
   onInstall?: () => void;
   toolbar: ReactNode;
   children: ReactNode;
@@ -43,9 +43,11 @@ export function AppLayout({ email, live, items, current, onNavigate, onLogout, o
               </Button>
             )}
             <ExportExcelButton />
-            <Button variant="outline" onClick={onLogout}>
-              Αποσύνδεση
-            </Button>
+            {onLogout && (
+              <Button variant="outline" onClick={onLogout}>
+                Αποσύνδεση
+              </Button>
+            )}
           </div>
         </div>
         <nav aria-label="Κύρια πλοήγηση" className={classes.nav}>

@@ -15,6 +15,8 @@ import { PasswordSettings } from './settings/PasswordSettings';
 import { SectorBulk } from './settings/SectorBulk';
 import { TrafficUsage } from './settings/TrafficUsage';
 
+const demo = import.meta.env.MODE === 'demo';
+
 function PersonalSettings({ handlers }: { handlers: string[] }) {
   const [me] = usePref('me', '');
   const [orange] = usePref('orange', 7);
@@ -115,23 +117,29 @@ export function SettingsPage({ userId }: { userId: string }) {
 
   return (
     <Stack gap="lg">
-      <FloorPlanSettings key={userId} />
+      {!demo && <FloorPlanSettings key={userId} />}
       <div className={classes.sections}>
         <PersonalSettings handlers={handlers} />
         <Stack>
           <OptionList label="Χειριστής" values={data.lists['Χειριστής'] ?? []} addOnly />
-          <Text size="sm" c="dimmed">
-            Ο λογαριασμός σύνδεσης του χειριστή δημιουργείται ξεχωριστά στο Supabase Authentication.
-          </Text>
+          {!demo && (
+            <Text size="sm" c="dimmed">
+              Ο λογαριασμός σύνδεσης του χειριστή δημιουργείται ξεχωριστά στο Supabase Authentication.
+            </Text>
+          )}
         </Stack>
-        <Stack gap="xs">
-          <DatabaseUsage />
-          <TrafficUsage />
-        </Stack>
-        <PasswordSettings />
+        {!demo && (
+          <>
+            <Stack gap="xs">
+              <DatabaseUsage />
+              <TrafficUsage />
+            </Stack>
+            <PasswordSettings />
+          </>
+        )}
       </div>
-      <CountryCleanup />
-      <SectorBulk />
+      {!demo && <CountryCleanup />}
+      {!demo && <SectorBulk />}
       <OfferBankSettings userId={userId} key={userId} />
       <Stack gap="sm">
         <Title order={2} size="h4">

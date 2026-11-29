@@ -7,6 +7,7 @@
 | Διαδρομή στο GitHub Pages | Τι ανοίγει |
 | --- | --- |
 | `/crm-app/` | Κύρια εφαρμογή React |
+| `/crm-app/demo/` | Δημόσια δοκιμαστική έκδοση για παρουσίαση με φανταστικές εγγραφές και τοπικές αλλαγές ανά καρτέλα |
 | `/crm-app/legacy/` | Εφεδρική εφαρμογή HTML με την ίδια βάση Supabase |
 | `/crm-app/next/` | Ανακατεύθυνση παλιών συνδέσμων προς την κύρια εφαρμογή, με διατήρηση παραμέτρων και hash |
 
@@ -53,9 +54,15 @@ npm test
 npm run build
 ```
 
+## Δοκιμαστική έκδοση
+
+Η διαδρομή `/crm-app/demo/` ανοίγει χωρίς σύνδεση με φανταστικές εταιρείες και επαφές. Οι δοκιμαστικές εγγραφές αποθηκεύονται στη μνήμη της καρτέλας και επανέρχονται με την ανανέωση. Οι προτιμήσεις του demo αποθηκεύονται χωριστά στον browser. Η έκδοση χρησιμοποιεί τοπικό προσαρμογέα δεδομένων, χωρίς σύνδεση με Supabase, αποστολή email ή συγχρονισμό κατόψεων. Η κάτοψη που προβάλλεται είναι ενδεικτική.
+
+Για τοπική εκτέλεση χρησιμοποίησε `npm run dev -- --mode demo` από το `web/`. Η εντολή `npm run build:demo` παράγει το `web/dist-demo/`.
+
 ## Δημοσίευση και Supabase
 
-Η [ροή GitHub Pages](.github/workflows/pages.yml) τρέχει σε κάθε push στο `main`. Χτίζει τη React και χρησιμοποιεί το [`assemble-pages.sh`](.github/scripts/assemble-pages.sh) για να συγκεντρώσει την κύρια εφαρμογή, το `/legacy/`, το `/next/` και τα κοινά εικονίδια. Στο GitHub, η ρύθμιση βρίσκεται στο **Settings → Pages → Source → GitHub Actions**.
+Η [ροή GitHub Pages](.github/workflows/pages.yml) τρέχει σε κάθε push στο `main`. Χτίζει τη React και χρησιμοποιεί το [`assemble-pages.sh`](.github/scripts/assemble-pages.sh) για να συγκεντρώσει την κύρια εφαρμογή, το `/demo/`, το `/legacy/`, το `/next/` και τα κοινά εικονίδια. Στο GitHub, η ρύθμιση βρίσκεται στο **Settings → Pages → Source → GitHub Actions**.
 
 Για νέο Supabase project, ξεκίνα από το [`db/schema.sql`](db/schema.sql) και εφάρμοσε τα επιμέρους SQL των λειτουργιών που θα χρησιμοποιήσεις. Στο υπάρχον project εφαρμόζονται οι αντίστοιχες αλλαγές SQL. Οι λογαριασμοί της ομάδας δημιουργούνται από **Supabase → Authentication → Users**. Η πρόσβαση στη βάση και στις κατόψεις ελέγχεται με πολιτικές Row Level Security. Τα ιδιωτικά κλειδιά των συνδέσεων μένουν στα **Supabase Edge Function Secrets**.
 
