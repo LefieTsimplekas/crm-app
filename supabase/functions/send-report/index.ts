@@ -1,4 +1,4 @@
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -35,6 +35,147 @@ async function readPayload(req: Request): Promise<unknown> {
   }
 }
 
+type GmailAttemptKey = { user_id: string; request_id: string };
+type ReportDatabase = {
+  public: {
+    Tables: {
+      report_email_gmail_attempts: {
+        Row: GmailAttemptKey & { provider_id: string | null };
+        Insert: GmailAttemptKey & { provider_id?: string | null };
+        Update: { provider_id?: string | null };
+        Relationships: [];
+      };
+    };
+    Views: Record<never, never>;
+    Functions: {
+      reserve_report_email: { Args: { p_user_id: string }; Returns: boolean };
+    };
+  };
+};
+
+type ReportMessage = {
+  to: string;
+  subject: string;
+  message: string;
+  filename: string;
+  pdf: string;
+  replyTo: string;
+};
+
+const utf8 = new TextEncoder();
+function encodeUtf8(value: string) {
+  return btoa(String.fromCharCode(...utf8.encode(value)));
+}
+const wrapBase64 = (value: string) => value.match(/.{1,76}/g)?.join("\r\n") ?? "";
+
+function mimeSubject(value: string) {
+  const words: string[] = [];
+  let part = "";
+  for (const char of value) {
+    if (utf8.encode(part + char).length > 36) {
+      words.push(part);
+      part = "";
+    }
+    part += char;
+  }
+  words.push(part);
+  return words.map((word) => `=?UTF-8?B?${encodeUtf8(word)}?=`).join("\r\n ");
+}
+
+function gmailMessage(from: string, mail: ReportMessage) {
+  const boundary = `crm-${crypto.randomUUID()}`;
+  const filename = encodeURIComponent(mail.filename).replace(/['()*]/g, (char) =>
+    `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  const mime = [
+    `From: FGEnergy CRM <${from}>`,
+    `To: ${mail.to}`,
+    `Reply-To: ${mail.replyTo}`,
+    `Subject: ${mimeSubject(mail.subject)}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrapBase64(encodeUtf8(mail.message)),
+    `--${boundary}`,
+    "Content-Type: application/pdf",
+    `Content-Disposition: attachment; filename*=UTF-8''${filename}`,
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrapBase64(mail.pdf),
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  return btoa(mime).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function sendViaGmail(
+  admin: SupabaseClient<ReportDatabase>,
+  userId: string,
+  requestId: string,
+  mail: ReportMessage,
+) {
+  const from = Deno.env.get("GMAIL_REPORT_FROM")?.trim();
+  const clientId = Deno.env.get("GMAIL_OAUTH_CLIENT_ID");
+  const clientSecret = Deno.env.get("GMAIL_OAUTH_CLIENT_SECRET");
+  const refreshToken = Deno.env.get("GMAIL_OAUTH_REFRESH_TOKEN");
+  if (!from || !emailAddress.test(from) || !clientId || !clientSecret || !refreshToken) {
+    return json({ error: "not_configured" }, 503);
+  }
+  const key = { user_id: userId, request_id: requestId };
+  const attempts = () => admin.from("report_email_gmail_attempts");
+  const { data: previous, error: lookupError } = await attempts().select("provider_id").match(key).maybeSingle();
+  if (lookupError) return json({ error: "not_configured" }, 503);
+  if (previous) {
+    return previous.provider_id ? json({ id: previous.provider_id }) : json({ error: "delivery_unconfirmed" }, 409);
+  }
+
+  const authorization = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }),
+    signal: AbortSignal.timeout(7_000),
+  }).catch(() => null);
+  const access = await authorization?.json().catch(() => null);
+  if (!authorization?.ok || typeof access?.access_token !== "string") {
+    return json({ error: "gmail_connection_failed" }, 502);
+  }
+
+  const raw = gmailMessage(from, mail);
+  // Gmail does not offer a request idempotency key. Reserve the attempt before calling it.
+  const { data: reserved, error: reserveError } = await attempts()
+    .upsert(key, { onConflict: "user_id,request_id", ignoreDuplicates: true })
+    .select("request_id")
+    .maybeSingle();
+  if (reserveError) return json({ error: "not_configured" }, 503);
+  if (!reserved) return json({ error: "delivery_unconfirmed" }, 409);
+
+  const result = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${access.access_token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ raw }),
+    signal: AbortSignal.timeout(12_000),
+  }).catch(() => null);
+  if (result && [400, 401, 403, 404, 429].includes(result.status)) {
+    const { error } = await attempts().delete().match(key);
+    if (error) return json({ error: "delivery_unconfirmed" }, 502);
+    return json({ error: "provider_error" }, 502);
+  }
+  const sent = await result?.json().catch(() => null);
+  if (!result?.ok || typeof sent?.id !== "string") return json({ error: "delivery_unconfirmed" }, 502);
+
+  const { error: updateError } = await attempts().update({ provider_id: sent.id }).match(key);
+  if (updateError) console.error("Report Gmail receipt update failed", updateError.code);
+  return json({ id: sent.id });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -45,10 +186,8 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL");
   const authKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const resendKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("REPORT_EMAIL_FROM")?.trim();
   const senderDomain = Deno.env.get("REPORT_EMAIL_USER_DOMAIN")?.trim().toLowerCase();
-  if (!url || !authKey || !serviceKey || !resendKey || !from || !senderDomain) {
+  if (!url || !authKey || !serviceKey || !senderDomain) {
     return json({ error: "not_configured" }, 503);
   }
 
@@ -82,13 +221,25 @@ Deno.serve(async (req) => {
     const padding = pdf.endsWith("==") ? 2 : pdf.endsWith("=") ? 1 : 0;
     if (pdf.length / 4 * 3 - padding > maxPdfBytes) return json({ error: "pdf_too_large" }, 413);
 
-    const admin = createClient(url, serviceKey);
+    const gmailOwner = Deno.env.get("GMAIL_REPORT_OWNER")?.trim().toLowerCase();
+    const useGmail = replyTo.toLowerCase() === gmailOwner;
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    const from = Deno.env.get("REPORT_EMAIL_FROM")?.trim();
+    if (!useGmail && (!resendKey || !from)) return json({ error: "not_configured" }, 503);
+
+    const admin = createClient<ReportDatabase>(url, serviceKey);
     const { data: reserved, error: quotaError } = await admin.rpc("reserve_report_email", { p_user_id: user.id });
     if (quotaError) {
       console.error("Report email quota failed", quotaError.code);
       return json({ error: "not_configured" }, 503);
     }
     if (!reserved) return json({ error: "rate_limited" }, 429);
+
+    if (useGmail) {
+      return await sendViaGmail(admin, user.id, requestId, {
+        replyTo, to, subject: subject.trim(), message: message.trim(), filename, pdf,
+      });
+    }
 
     const result = await fetch("https://api.resend.com/emails", {
       method: "POST",

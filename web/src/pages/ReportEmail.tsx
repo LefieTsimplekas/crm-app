@@ -17,6 +17,8 @@ const errors: Record<string, string> = {
   rate_limited: 'Έφτασες το όριο προσπαθειών αποστολής για αυτή την ώρα.',
   provider_error: 'Η υπηρεσία email απέρριψε την αποστολή. Ενημέρωσε τον διαχειριστή.',
   unknown_delivery: deliveryUnknown,
+  gmail_connection_failed: 'Η σύνδεση με το Gmail απέτυχε. Ζήτησε από τον διαχειριστή να ελέγξει την εξουσιοδότηση.',
+  delivery_unconfirmed: 'Η αποστολή μέσω Gmail δεν επιβεβαιώθηκε. Έλεγξε τα Απεσταλμένα στο Gmail πριν στείλεις ξανά.',
 };
 
 function encodePdf(file: File) {
@@ -100,8 +102,8 @@ function ReportEmailForm({
         <Stack>
           <Text size="sm">Συνημμένο PDF · {file.name}</Text>
           <Text size="sm" c="dimmed">
-            Η αποστολή γίνεται από την κοινή διεύθυνση του CRM. Οι απαντήσεις έρχονται στο εταιρικό email του
-            λογαριασμού σου.
+            Η αποστολή γίνεται μέσω της διεύθυνσης που έχει ρυθμιστεί για τον λογαριασμό σου. Οι απαντήσεις έρχονται στο
+            εταιρικό email του λογαριασμού σου.
           </Text>
           <TextInput
             type="email"
