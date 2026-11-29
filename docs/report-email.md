@@ -25,3 +25,25 @@
 Το `Reply-To` λαμβάνεται από το επιβεβαιωμένο email του συνδεδεμένου χρήστη. Η αναφορά (έως 5 MB) και το μήνυμα περνούν από το Resend για την αποστολή. Η ένδειξη επιτυχίας δηλώνει αποδοχή από την υπηρεσία email. Η τελική παράδοση ελέγχεται από τον παραλήπτη ή από το Resend.
 
 Για αρχική δοκιμή χωρίς αλλαγές DNS, μπορείς να βάλεις προσωρινά `REPORT_EMAIL_FROM=FGEnergy CRM <onboarding@resend.dev>`. Με αυτόν τον αποστολέα, η δοκιμή μπορεί να σταλεί μόνο στη διεύθυνση με την οποία δημιουργήθηκε ο λογαριασμός Resend. Για δοκιμή χρησιμοποίησε αναφορά με δοκιμαστικά δεδομένα.
+
+## Αποστολή από προσωπικό Gmail
+
+Το Gmail είναι προαιρετικό για έναν επιβεβαιωμένο λογαριασμό CRM. Για τους υπόλοιπους χρήστες η αποστολή συνεχίζει μέσω Resend. Το εταιρικό email του χρήστη παραμένει στο πεδίο `Reply-To`.
+
+1. Στο Google Cloud δημιούργησε project, ενεργοποίησε το **Gmail API** και ρύθμισε το Google Auth Platform. Για δοκιμή όρισε **External → Testing** και πρόσθεσε τη διεύθυνση Gmail ως test user.
+2. Δημιούργησε OAuth client τύπου **Web application**. Στα **Authorized redirect URIs** πρόσθεσε ακριβώς `https://developers.google.com/oauthplayground`.
+3. Στο [OAuth 2.0 Playground](https://developers.google.com/oauthplayground/) άνοιξε τις ρυθμίσεις, επίλεξε **Use your own OAuth credentials** και βάλε το client ID και το client secret. Στο πρώτο βήμα βάλε μόνο το scope `https://www.googleapis.com/auth/gmail.send`, πάτα **Authorize APIs** και επίλεξε το Gmail που θα στέλνει. Στο δεύτερο πάτα **Exchange authorization code for tokens**. Χρειάζεσαι το **refresh token**.
+4. Εκτέλεσε το `db/report_email_gmail.sql` στο Supabase και ανέπτυξε το ενημερωμένο `send-report` με τις ίδιες ρυθμίσεις JWT. Η migration χρειάζεται το ήδη εγκατεστημένο `db/report_email.sql` για το όριο αποστολών.
+5. Πρόσθεσε τα παρακάτω στα Supabase Edge Function Secrets. Το `GMAIL_REPORT_OWNER` ενεργοποιεί τη δρομολόγηση προς Gmail, οπότε πρόσθεσέ το τελευταίο.
+
+   | Όνομα | Τιμή |
+   | --- | --- |
+   | `GMAIL_REPORT_FROM` | Η διεύθυνση Gmail που έδωσε την άδεια |
+   | `GMAIL_OAUTH_CLIENT_ID` | Το Google OAuth client ID |
+   | `GMAIL_OAUTH_CLIENT_SECRET` | Το Google OAuth client secret |
+   | `GMAIL_OAUTH_REFRESH_TOKEN` | Το refresh token |
+   | `GMAIL_REPORT_OWNER` | Η επιβεβαιωμένη εταιρική διεύθυνση με την οποία συνδέεσαι στο CRM |
+
+6. Από τον λογαριασμό CRM που όρισες στο `GMAIL_REPORT_OWNER`, στείλε μια δοκιμαστική αναφορά με δοκιμαστικά δεδομένα. Έλεγξε τη λήψη και τα **Απεσταλμένα** στο Gmail.
+
+Στη δοκιμαστική λειτουργία **External → Testing**, το refresh token για το Gmail λήγει σε επτά ημέρες. Για σταθερή χρήση, ρύθμισε την κατάσταση δημοσίευσης και την τυχόν επαλήθευση της εφαρμογής στο Google Auth Platform πριν εκδώσεις νέο refresh token.
