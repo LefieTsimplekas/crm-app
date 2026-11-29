@@ -1,5 +1,7 @@
+import { listValues } from './derive';
 import type { buildReport } from './report';
 import { handlerParts, norm } from './text';
+import type { Dataset } from './types';
 
 export const yearCards = {
   leads: 'Leads',
@@ -22,6 +24,7 @@ export const activityCards = {
 export const reportTables = {
   handlers: 'Δραστηριότητα ανά χειριστή',
   pipeline: 'Pipeline ανά στάδιο',
+  originStage: 'Προέλευση × Πορεία ενδιαφέροντος',
   followUp: 'Leads που θέλουν επικοινωνία',
   newLeadTable: 'Νέα leads περιόδου',
   actionTable: 'Ενέργειες περιόδου',
@@ -43,6 +46,41 @@ export type ReportPreferences = { hidden: string[]; metrics: ReportMetric[] };
 export const defaultReportPreferences: ReportPreferences = { hidden: [], metrics: [] };
 
 type ReportData = ReturnType<typeof buildReport>;
+
+export function buildOriginStageMatrix(leads: ReportData['yearLeads'], lists: Dataset['lists']) {
+  const sources = new Map<string, string>();
+  const stages = new Map<string, string>();
+  for (const label of listValues(lists, 'Προέλευση')) {
+    if (!sources.has(norm(label))) sources.set(norm(label), label);
+  }
+  for (const label of listValues(lists, 'Πορεία ενδιαφέροντος')) {
+    if (!stages.has(norm(label))) stages.set(norm(label), label);
+  }
+
+  const bySource = new Map<string, { counts: Map<string, number>; total: number }>();
+  const totals = new Map<string, number>();
+  for (const lead of leads) {
+    const source = norm(lead.row.source);
+    const stage = norm(lead.stage);
+    if (!sources.has(source)) sources.set(source, lead.row.source?.trim() || 'Χωρίς προέλευση');
+    if (!stages.has(stage)) stages.set(stage, lead.stage.trim() || 'Χωρίς στάδιο');
+    const row = bySource.get(source) ?? { counts: new Map<string, number>(), total: 0 };
+    row.counts.set(stage, (row.counts.get(stage) ?? 0) + 1);
+    row.total++;
+    bySource.set(source, row);
+    totals.set(stage, (totals.get(stage) ?? 0) + 1);
+  }
+
+  const columns = Array.from(stages, ([key, label]) => ({ key, label, total: totals.get(key) ?? 0 }));
+  const rows = Array.from(sources, ([key, label]) => ({ key, label, data: bySource.get(key) })).flatMap(
+    ({ key, label, data }) =>
+      data
+        ? [{ key, label, counts: columns.map((column) => data.counts.get(column.key) ?? 0), total: data.total }]
+        : [],
+  );
+
+  return { columns, rows, total: leads.length };
+}
 
 export function measureReport(metric: ReportMetric, report: ReportData, handler: string) {
   const matches = (value: string | null, filter: string) => !filter || norm(value) === norm(filter);

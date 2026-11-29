@@ -54,3 +54,42 @@
     max-width: none;
   }
 }
+
+.matrixScroll {
+  overflow-x: auto;
+}
+
+.matrixScroll:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+.matrix thead th {
+  min-width: 7.5rem;
+}
+
+.matrix th:first-child {
+  text-align: start;
+}
+
+.matrix :is(th, td):not(:first-child) {
+  text-align: center;
+}
+
+.matrix tfoot {
+  font-weight: 700;
+}
+
+@media print {
+  .matrixScroll {
+    overflow: visible;
+  }
+
+  .matrix {
+    font-size: 8pt;
+  }
+
+  .matrix th:first-child {
+    width: 17% !important;
+  }
+}

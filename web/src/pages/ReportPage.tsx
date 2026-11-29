@@ -8,12 +8,13 @@ import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
 import { buildReport, reportPeriods, reportRange, type ReportPeriod } from '../domain/report';
-import { defaultReportPreferences, measureReport } from '../domain/reportMetrics';
+import { defaultReportPreferences, measureReport, reportTables } from '../domain/reportMetrics';
 import { formatDay } from '../domain/text';
 import type { Action, Lead } from '../domain/types';
 import shared from './ListViews.module.css';
 import classes from './ReportPage.module.css';
 import { ReportCustomize } from './ReportCustomize';
+import { ReportOriginStage } from './ReportOriginStage';
 import { ReportEmail } from './ReportEmail';
 import { ReportShare } from './ReportShare';
 
@@ -308,6 +309,11 @@ export function ReportPage({ email }: { email: string }) {
                 Δεν έχουν οριστεί στάδια ενδιαφέροντος.
               </Text>
             )}
+          </ReportSection>
+        )}
+        {show('originStage') && (
+          <ReportSection title={reportTables.originStage}>
+            <ReportOriginStage leads={report.yearLeads} lists={data.lists} title={reportTables.originStage} />
           </ReportSection>
         )}
         {show('followUp') && (
