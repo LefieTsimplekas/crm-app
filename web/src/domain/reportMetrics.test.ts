@@ -2,7 +2,13 @@ import { expect, it } from 'vitest';
 import { derive } from './derive';
 import { fixture } from './fixtures';
 import { buildReport, reportRange } from './report';
-import { buildOriginStageMatrix, measureReport, type ReportMetric } from './reportMetrics';
+import {
+  buildOriginStageMatrix,
+  companiesByReportOrigin,
+  measureReport,
+  reportOrigins,
+  type ReportMetric,
+} from './reportMetrics';
 
 const base: ReportMetric = {
   id: 'test',
@@ -70,4 +76,49 @@ it('διασταυρώνει την προέλευση και το στάδιο 
 
   const filtered = buildReport(derive(data), data.lists, { ...selection, handler: 'Katerina Benaki' });
   expect(buildOriginStageMatrix(filtered.yearLeads, data.lists).rows).toHaveLength(1);
+});
+
+it('εφαρμόζει τη σειρά και την απόκρυψη στηλών πριν από τον υπολογισμό των συνόλων', () => {
+  const matrix = buildOriginStageMatrix(report(2027).yearLeads, dataset.lists, {
+    order: ['οικονομική πρόταση', 'ζεστό ενδιαφέρον', 'παλιό στάδιο'],
+    hidden: [''],
+  });
+  expect(matrix.columns.slice(0, 2).map(({ label }) => label)).toEqual(['Οικονομική πρόταση', 'Ζεστό ενδιαφέρον']);
+  expect(matrix.allColumns.some(({ key }) => key === '')).toBe(true);
+  expect(matrix.columns.some(({ key }) => key === '')).toBe(false);
+  expect(matrix.rows[0].counts.slice(0, 2)).toEqual([0, 1]);
+  expect(matrix.rows[0].total).toBe(1);
+  expect(matrix.total).toBe(1);
+});
+
+it('συνδυάζει προελεύσεις, κρατά μία γραμμή ανά εταιρεία και συγκεντρώνει τα email των επαφών', () => {
+  const data = fixture();
+  data.lists['Προέλευση'] = ['Φόρμα', 'Σύσταση'];
+  data.leads[1].source = 'Φόρμα';
+  data.leads[2].source = 'Σύσταση';
+  data.leads[0].source = 'Παλιά προέλευση';
+  data.leads.push({ ...data.leads[1], id: 14, source: 'σύσταση' });
+  data.contacts[2].email = null;
+  data.contacts.push({ ...data.contacts[0], id: 4, email: 'LI@GOODWE.COM' });
+  const derived = derive(data);
+  const origins = reportOrigins(derived.leads, data.lists);
+  const report = buildReport(derived, data.lists, {
+    ...reportRange('7', now),
+    now,
+    year: 2027,
+    handler: '',
+    threshold: 21,
+  });
+
+  expect(companiesByReportOrigin(report.yearLeads, origins, [])).toEqual([]);
+  expect(companiesByReportOrigin(report.yearLeads, origins, ['παλιά προέλευση'])).toEqual([]);
+  const rows = companiesByReportOrigin(report.yearLeads, origins, ['φόρμα', 'σύσταση']);
+  expect(rows).toHaveLength(2);
+  expect(rows.find(({ code }) => code === 1)).toEqual({
+    code: 1,
+    name: 'GOODWE',
+    origins: ['Φόρμα', 'Σύσταση'],
+    emails: ['li@goodwe.com', 'anna@goodwe.com'],
+  });
+  expect(rows.find(({ code }) => code === 2)?.emails).toEqual([]);
 });

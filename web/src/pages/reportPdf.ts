@@ -35,7 +35,9 @@ function reportTable(table: HTMLTableElement): Content[] {
     // Τα σταθερά πλάτη κρατούν τις στήλες και τα σύνολα μέσα στη σελίδα A4, ακόμη και με μεγάλες λέξεις.
     const widths = matrix
       ? [88, ...selected.slice(1, -1).map(() => 312 / (selected.length - 2)), 40]
-      : selected.map(() => '*');
+      : table.hasAttribute('data-report-contacts')
+        ? [129, 121, 220]
+        : selected.map(() => '*');
     parts.push({
       table: { headerRows: 1, widths, body },
       layout: 'lightHorizontalLines',
@@ -49,6 +51,7 @@ function reportTable(table: HTMLTableElement): Content[] {
 function reportContent(article: HTMLElement): Content[] {
   const content: Content[] = [];
   for (const element of article.querySelectorAll('h2, h3, p, [data-report-cards], table')) {
+    if (element.closest('[data-report-controls]')) continue;
     const tag = element.tagName.toLowerCase();
     if (element instanceof HTMLTableElement) {
       content.push(...reportTable(element));

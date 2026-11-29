@@ -1,6 +1,6 @@
 import { listValues } from './derive';
 import type { buildReport } from './report';
-import { handlerParts, norm } from './text';
+import { emailsOf, handlerParts, norm } from './text';
 import type { Dataset } from './types';
 
 export const yearCards = {
@@ -25,6 +25,7 @@ export const reportTables = {
   handlers: 'Δραστηριότητα ανά χειριστή',
   pipeline: 'Pipeline ανά στάδιο',
   originStage: 'Προέλευση × Πορεία ενδιαφέροντος',
+  originCompanies: 'Εταιρείες και email ανά προέλευση',
   followUp: 'Leads που θέλουν επικοινωνία',
   newLeadTable: 'Νέα leads περιόδου',
   actionTable: 'Ενέργειες περιόδου',
@@ -47,39 +48,100 @@ export const defaultReportPreferences: ReportPreferences = { hidden: [], metrics
 
 type ReportData = ReturnType<typeof buildReport>;
 
-export function buildOriginStageMatrix(leads: ReportData['yearLeads'], lists: Dataset['lists']) {
-  const sources = new Map<string, string>();
-  const stages = new Map<string, string>();
-  for (const label of listValues(lists, 'Προέλευση')) {
-    if (!sources.has(norm(label))) sources.set(norm(label), label);
-  }
-  for (const label of listValues(lists, 'Πορεία ενδιαφέροντος')) {
-    if (!stages.has(norm(label))) stages.set(norm(label), label);
-  }
+export type MatrixColumns = { order: string[]; hidden: string[] };
+export const defaultMatrixColumns: MatrixColumns = { order: [], hidden: [] };
 
-  const bySource = new Map<string, { counts: Map<string, number>; total: number }>();
+function reportLabels(configured: string[], recorded: (string | null)[], missing: string) {
+  const labels = new Map<string, string>();
+  for (const item of [...configured, ...recorded]) {
+    const key = norm(item);
+    if (!labels.has(key)) labels.set(key, item?.trim() || missing);
+  }
+  return labels;
+}
+
+export function reportOrigins(leads: ReportData['yearLeads'], lists: Dataset['lists']) {
+  return reportLabels(
+    listValues(lists, 'Προέλευση'),
+    leads.map((lead) => lead.row.source),
+    'Χωρίς προέλευση',
+  );
+}
+
+export function buildOriginStageMatrix(
+  leads: ReportData['yearLeads'],
+  lists: Dataset['lists'],
+  preferences = defaultMatrixColumns,
+) {
+  const sources = reportOrigins(leads, lists);
+  const stages = reportLabels(
+    listValues(lists, 'Πορεία ενδιαφέροντος'),
+    leads.map((lead) => lead.stage),
+    'Χωρίς στάδιο',
+  );
+  const bySource = new Map<string, Map<string, number>>();
   const totals = new Map<string, number>();
   for (const lead of leads) {
     const source = norm(lead.row.source);
     const stage = norm(lead.stage);
-    if (!sources.has(source)) sources.set(source, lead.row.source?.trim() || 'Χωρίς προέλευση');
-    if (!stages.has(stage)) stages.set(stage, lead.stage.trim() || 'Χωρίς στάδιο');
-    const row = bySource.get(source) ?? { counts: new Map<string, number>(), total: 0 };
-    row.counts.set(stage, (row.counts.get(stage) ?? 0) + 1);
-    row.total++;
-    bySource.set(source, row);
+    const counts = bySource.get(source) ?? new Map<string, number>();
+    counts.set(stage, (counts.get(stage) ?? 0) + 1);
+    bySource.set(source, counts);
     totals.set(stage, (totals.get(stage) ?? 0) + 1);
   }
 
-  const columns = Array.from(stages, ([key, label]) => ({ key, label, total: totals.get(key) ?? 0 }));
-  const rows = Array.from(sources, ([key, label]) => ({ key, label, data: bySource.get(key) })).flatMap(
-    ({ key, label, data }) =>
-      data
-        ? [{ key, label, counts: columns.map((column) => data.counts.get(column.key) ?? 0), total: data.total }]
-        : [],
-  );
+  const orderedKeys = [...new Set([...preferences.order, ...stages.keys()])];
+  const allColumns = orderedKeys.flatMap((key) => {
+    const label = stages.get(key);
+    return label === undefined ? [] : [{ key, label, total: totals.get(key) ?? 0 }];
+  });
+  const hidden = new Set(preferences.hidden);
+  const columns = allColumns.filter((column) => !hidden.has(column.key));
+  const rows = Array.from(sources, ([key, label]) => {
+    const counts = bySource.get(key);
+    if (!counts) return [];
+    const visible = columns.map((column) => counts.get(column.key) ?? 0);
+    return [{ key, label, counts: visible, total: visible.reduce((sum, count) => sum + count, 0) }];
+  }).flat();
+  return { columns, allColumns, rows, total: columns.reduce((sum, { total }) => sum + total, 0) };
+}
 
-  return { columns, rows, total: leads.length };
+export function companiesByReportOrigin(
+  leads: ReportData['yearLeads'],
+  origins: ReadonlyMap<string, string>,
+  selected: string[],
+) {
+  const selectedOrigins = new Set(selected);
+  const companies = new Map<number, { code: number; name: string; sources: Set<string>; emails: string[] }>();
+  for (const lead of leads) {
+    const source = norm(lead.row.source);
+    if (!selectedOrigins.has(source) || !lead.company) continue;
+    const existing = companies.get(lead.code);
+    if (existing) {
+      existing.sources.add(source);
+      continue;
+    }
+    const emails = new Map<string, string>();
+    for (const contact of lead.company.contacts) {
+      for (const email of emailsOf(contact.email)) {
+        if (!emails.has(norm(email))) emails.set(norm(email), email);
+      }
+    }
+    companies.set(lead.code, {
+      code: lead.code,
+      name: lead.companyName,
+      sources: new Set([source]),
+      emails: [...emails.values()],
+    });
+  }
+  return [...companies.values()]
+    .sort((a, b) => a.name.localeCompare(b.name, 'el'))
+    .map(({ code, name, sources, emails }) => ({
+      code,
+      name,
+      origins: [...origins].filter(([key]) => sources.has(key)).map(([, label]) => label),
+      emails,
+    }));
 }
 
 export function measureReport(metric: ReportMetric, report: ReportData, handler: string) {

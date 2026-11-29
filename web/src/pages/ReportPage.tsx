@@ -8,12 +8,13 @@ import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
 import { buildReport, reportPeriods, reportRange, type ReportPeriod } from '../domain/report';
-import { defaultReportPreferences, measureReport, reportTables } from '../domain/reportMetrics';
+import { defaultReportPreferences, measureReport, reportOrigins, reportTables } from '../domain/reportMetrics';
 import { formatDay } from '../domain/text';
 import type { Action, Lead } from '../domain/types';
 import shared from './ListViews.module.css';
 import classes from './ReportPage.module.css';
 import { ReportCustomize } from './ReportCustomize';
+import { ReportOriginCompanies } from './ReportOriginCompanies';
 import { ReportOriginStage } from './ReportOriginStage';
 import { ReportEmail } from './ReportEmail';
 import { ReportShare } from './ReportShare';
@@ -315,6 +316,9 @@ export function ReportPage({ email }: { email: string }) {
           <ReportSection title={reportTables.originStage}>
             <ReportOriginStage leads={report.yearLeads} lists={data.lists} title={reportTables.originStage} />
           </ReportSection>
+        )}
+        {show('originCompanies') && (
+          <ReportOriginCompanies leads={report.yearLeads} origins={reportOrigins(derived.leads, data.lists)} />
         )}
         {show('followUp') && (
           <ReportSection title={`Θέλουν επαφή (${overdue.length})`}>

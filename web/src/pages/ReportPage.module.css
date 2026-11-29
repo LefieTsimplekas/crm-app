@@ -1,6 +1,7 @@
 @media print {
   :global(#root):has(.report) > header,
-  .controls {
+  .controls,
+  .report [data-report-controls] {
     display: none !important;
   }
 
@@ -92,4 +93,17 @@
   .matrix th:first-child {
     width: 17% !important;
   }
+}
+
+.originCompanies {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.originCompanies :is(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.originCompanies th:last-child {
+  width: 44%;
 }
