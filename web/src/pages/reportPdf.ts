@@ -8,11 +8,16 @@ function reportTable(table: HTMLTableElement): Content[] {
   const rows = Array.from(table.tBodies).flatMap((body) => Array.from(body.rows, (row) => Array.from(row.cells, text)));
   if (!headers.length) return [];
 
+  const lastColumn = headers.length - 1;
+  const matrix = table.hasAttribute('data-report-matrix');
+  const footer = Array.from(table.tFoot?.rows ?? [], (row) => Array.from(row.cells, text));
+
   // Στους φαρδιούς πίνακες η πρώτη στήλη επαναλαμβάνεται μαζί με κάθε ομάδα στηλών.
-  const columns = Array.from({ length: headers.length - 1 }, (_, index) => index + 1);
+  const columns = Array.from({ length: matrix ? lastColumn - 1 : lastColumn }, (_, index) => index + 1);
   const parts: Content[] = [];
   do {
     const selected = [0, ...columns.splice(0, maxTableColumns - 1)];
+    if (matrix) selected.push(lastColumn);
     const heading = selected.map((index) => ({
       text: headers[index],
       bold: true,
@@ -25,9 +30,14 @@ function reportTable(table: HTMLTableElement): Content[] {
           ? [{ text: row[0], colSpan: selected.length }, ...selected.slice(1).map(() => '')]
           : selected.map((index) => row[index] ?? ''),
       ),
+      ...footer.map((row) => selected.map((index) => ({ text: row[index] ?? '', bold: true }))),
     ];
+    // Τα σταθερά πλάτη κρατούν τις στήλες και τα σύνολα μέσα στη σελίδα A4, ακόμη και με μεγάλες λέξεις.
+    const widths = matrix
+      ? [88, ...selected.slice(1, -1).map(() => 312 / (selected.length - 2)), 40]
+      : selected.map(() => '*');
     parts.push({
-      table: { headerRows: 1, widths: selected.map(() => '*'), body },
+      table: { headerRows: 1, widths, body },
       layout: 'lightHorizontalLines',
       fontSize: selected.length > 6 ? 8 : 9,
       margin: [0, 0, 0, 10],
