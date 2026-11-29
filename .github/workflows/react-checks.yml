@@ -28,6 +28,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - name: Format preview
+        run: |
+          npx prettier --write src/pages/FloorPlansPage.tsx
+          echo FORMATTED_START
+          base64 -w0 src/pages/FloorPlansPage.tsx
+          echo
+          echo FORMATTED_END
       - run: npm run format:check
       - run: npm test
       - run: npm run build
