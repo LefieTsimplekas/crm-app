@@ -14,6 +14,7 @@ import type { Action, Lead } from '../domain/types';
 import shared from './ListViews.module.css';
 import classes from './ReportPage.module.css';
 import { ReportCustomize } from './ReportCustomize';
+import { ReportEmail } from './ReportEmail';
 import { ReportShare } from './ReportShare';
 
 const maxOverdue = 60;
@@ -146,6 +147,8 @@ export function ReportPage({ email }: { email: string }) {
       ...measureReport(metric, report, handler),
     }));
 
+  const reportTitle = `Αναφορά leads ${year} ${inputDay(range.from)} έως ${inputDay(range.to)}`;
+
   return (
     <Stack gap="md">
       <div className={`${classes.controls} ${shared.filters}`}>
@@ -188,10 +191,8 @@ export function ReportPage({ email }: { email: string }) {
             Προσαρμογή αναφοράς
           </Button>
           <Button onClick={() => printReport(year, range.from, range.to)}>Αποθήκευση PDF / Εκτύπωση</Button>
-          <ReportShare
-            report={reportElement}
-            title={`Αναφορά leads ${year} ${inputDay(range.from)} έως ${inputDay(range.to)}`}
-          />
+          <ReportShare report={reportElement} title={reportTitle} />
+          <ReportEmail report={reportElement} title={reportTitle} />
         </Group>
       </div>
       {customizing && (
