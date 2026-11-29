@@ -216,7 +216,12 @@ export function FloorPlansPage() {
       />
       {canManage && entry && (
         <Group>
-          <Button variant="default" disabled={!entry.synced_at} loading={saving} onClick={() => void setPublished(entry)}>
+          <Button
+            variant="default"
+            disabled={!entry.synced_at}
+            loading={saving}
+            onClick={() => void setPublished(entry)}
+          >
             {entry.published ? 'Απόκρυψη από χρήστες' : 'Εμφάνιση στους εγκεκριμένους χρήστες'}
           </Button>
         </Group>
