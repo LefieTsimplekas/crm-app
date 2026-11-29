@@ -1,17 +1,10 @@
-import { Alert, Button, Group, Loader, NativeSelect, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Group, Loader, NativeSelect, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
+import { loadFloorPlanAccess } from '../data/floorPlans';
 import { supabase } from '../data/supabase';
 import classes from './FloorPlansPage.module.css';
 
 type Plan = { status: 'loading' | 'unavailable' } | { status: 'ready'; url: string; object: string };
-
-type Entry = {
-  id: string;
-  title: string;
-  file_name: string;
-  published: boolean;
-  synced_at: string | null;
-};
 
 const bucket = 'crm-floor-plans';
 
@@ -27,8 +20,8 @@ function fileNameFromLink(link: string) {
 }
 
 export function FloorPlansPage() {
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [canManage, setCanManage] = useState(false);
+  const [access, setAccess] = useState<Awaited<ReturnType<typeof loadFloorPlanAccess>>>();
+  const [showHidden, setShowHidden] = useState(false);
   const [selected, setSelected] = useState('');
   const [adding, setAdding] = useState(false);
   const [link, setLink] = useState('');
@@ -39,19 +32,30 @@ export function FloorPlansPage() {
   const [revision, setRevision] = useState(0);
   const [plan, setPlan] = useState<Plan>({ status: 'loading' });
 
-  const entry = entries.find((item) => item.id === selected);
-  const object = !selected ? 'hall-13.pdf' : entry?.synced_at ? 'catalog/' + entry.id + '.pdf' : '';
+  const canManage = access?.canManage ?? false;
+  const legacy = access?.legacy;
+  const listed = (access?.entries ?? []).filter(
+    (row) => !row.archived_at && (row.published || (canManage && showHidden)),
+  );
+  const choices = [
+    ...(legacy === 'visible' || (legacy === 'hidden' && canManage && showHidden)
+      ? [{ value: 'hall13', label: legacy === 'hidden' ? 'Hall 13 (κρυφή)' : 'Hall 13' }]
+      : []),
+    ...listed.map((item) => ({ value: item.id, label: item.title + (item.published ? '' : ' (κρυφή)') })),
+  ];
+  const active = choices.some((item) => item.value === selected) ? selected : choices[0]?.value;
+  const entry = listed.find((item) => item.id === active);
+  const object = active === 'hall13' ? 'hall-13.pdf' : entry?.synced_at ? 'catalog/' + entry.id + '.pdf' : '';
 
   useEffect(() => {
     let stopped = false;
-    void Promise.all([
-      supabase.from('floor_plan_files').select('id, title, file_name, published, synced_at').order('title'),
-      supabase.from('floor_plan_managers').select('user_id').limit(1).maybeSingle(),
-    ]).then(([catalog, manager]) => {
-      if (stopped) return;
-      setEntries((catalog.data ?? []) as Entry[]);
-      setCanManage(Boolean(manager.data));
-    });
+    void loadFloorPlanAccess()
+      .then((data) => {
+        if (!stopped) setAccess(data);
+      })
+      .catch(() => {
+        if (!stopped) setMessage('Δεν φορτώθηκε ο κατάλογος κατόψεων.');
+      });
     return () => {
       stopped = true;
     };
@@ -113,6 +117,7 @@ export function FloorPlansPage() {
         setMessage('Η κάτοψη δεν καταχωρίστηκε. Έλεγξε το όνομα και αν υπάρχει ήδη στη λίστα.');
         return;
       }
+      setShowHidden(true);
       setSelected(String(data.id));
       setAdding(false);
       setLink('');
@@ -121,25 +126,6 @@ export function FloorPlansPage() {
       refresh();
     } catch {
       setMessage('Η καταχώριση δεν ολοκληρώθηκε.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function setPublished(current: Entry) {
-    setSaving(true);
-    setMessage('');
-    try {
-      const { data, error } = await supabase
-        .from('floor_plan_files')
-        .update({ published: !current.published })
-        .eq('id', current.id)
-        .select('id')
-        .maybeSingle();
-      if (error || !data) setMessage('Η αλλαγή ορατότητας δεν αποθηκεύτηκε.');
-      else refresh();
-    } catch {
-      setMessage('Η αλλαγή ορατότητας δεν αποθηκεύτηκε.');
     } finally {
       setSaving(false);
     }
@@ -198,35 +184,30 @@ export function FloorPlansPage() {
         </form>
       )}
       {message && <Alert role="alert">{message}</Alert>}
-      <NativeSelect
-        label="Επιλογή κάτοψης"
-        value={selected}
-        onChange={(event) => {
-          setSelected(event.currentTarget.value);
-          setPlan({ status: 'loading' });
-          setRevision((previous) => previous + 1);
-        }}
-        data={[
-          { value: '', label: 'Hall 13' },
-          ...entries.map((item) => ({
-            value: item.id,
-            label: item.title + (item.published ? '' : ' (κρυφή)'),
-          })),
-        ]}
-      />
-      {canManage && entry && (
-        <Group>
-          <Button
-            variant="default"
-            disabled={!entry.synced_at}
-            loading={saving}
-            onClick={() => void setPublished(entry)}
-          >
-            {entry.published ? 'Απόκρυψη από χρήστες' : 'Εμφάνιση στους εγκεκριμένους χρήστες'}
-          </Button>
-        </Group>
+      {canManage && (
+        <Switch
+          label="Προεπισκόπηση κρυφών κατόψεων"
+          checked={showHidden}
+          onChange={(event) => {
+            setShowHidden(event.currentTarget.checked);
+            setPlan({ status: 'loading' });
+            setRevision((previous) => previous + 1);
+          }}
+        />
       )}
-      {!object && <Alert title="Σε αναμονή συγχρονισμού">{entry?.file_name}</Alert>}
+      {choices.length > 0 && (
+        <NativeSelect
+          label="Επιλογή κάτοψης"
+          value={active}
+          onChange={(event) => {
+            setSelected(event.currentTarget.value);
+            refresh();
+          }}
+          data={choices}
+        />
+      )}
+      {access && !choices.length && <Alert>Δεν υπάρχουν διαθέσιμες κατόψεις για τον λογαριασμό σου.</Alert>}
+      {entry && !object && <Alert title="Σε αναμονή συγχρονισμού">{entry.file_name}</Alert>}
       {object && plan.status === 'loading' && <Loader aria-label="Φόρτωση κάτοψης" />}
       {object && plan.status === 'unavailable' && (
         <Alert title="Η κάτοψη δεν είναι διαθέσιμη">
