@@ -28,7 +28,7 @@ Deno.serve(async (request) => {
 
   const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
   if (request.method === 'GET') {
-    const { data, error } = await supabase.from('floor_plan_files').select('id, file_name, synced_at').order('id');
+    const { data, error } = await supabase.from('floor_plan_files').select('id, file_name, synced_at').is('archived_at', null).order('id');
     if (error) return new Response('Could not read the floor plan catalog.', { status: 502 });
     return Response.json(data, { headers: { 'Cache-Control': 'no-store' } });
   }
@@ -38,7 +38,7 @@ Deno.serve(async (request) => {
     if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
       return new Response('Invalid floor plan ID.', { status: 400 });
     }
-    const { data, error } = await supabase.from('floor_plan_files').select('id').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('floor_plan_files').select('id').eq('id', id).is('archived_at', null).maybeSingle();
     if (error) return new Response('Could not verify the floor plan.', { status: 502 });
     if (!data) return new Response('Unregistered floor plan.', { status: 404 });
   }

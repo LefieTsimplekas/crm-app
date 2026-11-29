@@ -1,3 +1,4 @@
+import { FloorPlanSettings } from './settings/FloorPlanSettings';
 import { Button, NativeSelect, NumberInput, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useState, type SubmitEvent } from 'react';
 import { ErrorView, Loading } from '../components/StateViews';
@@ -114,6 +115,7 @@ export function SettingsPage({ userId }: { userId: string }) {
 
   return (
     <Stack gap="lg">
+      <FloorPlanSettings key={userId} />
       <div className={classes.sections}>
         <PersonalSettings handlers={handlers} />
         <Stack>
