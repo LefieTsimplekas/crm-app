@@ -2,6 +2,8 @@ import { Alert, Anchor, Button, Group, Modal, Stack, Text } from '@mantine/core'
 import { useState, type RefObject } from 'react';
 import { createReportPdf } from './reportPdf';
 
+const demo = import.meta.env.MODE === 'demo';
+
 export function ReportShare({ report, title }: { report: RefObject<HTMLElement | null>; title: string }) {
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
@@ -15,7 +17,7 @@ export function ReportShare({ report, title }: { report: RefObject<HTMLElement |
     setBusy(true);
     try {
       const pdf = await createReportPdf(report.current, title);
-      setCanShare(typeof navigator.share === 'function' && navigator.canShare?.({ files: [pdf] }) === true);
+      setCanShare(!demo && typeof navigator.share === 'function' && navigator.canShare?.({ files: [pdf] }) === true);
       setFile(pdf);
     } catch {
       setError('Το PDF δεν δημιουργήθηκε. Δοκίμασε ξανά ή χρησιμοποίησε την εκτύπωση.');
@@ -52,7 +54,7 @@ export function ReportShare({ report, title }: { report: RefObject<HTMLElement |
   return (
     <>
       <Button variant="default" loading={busy} onClick={() => void prepare()}>
-        Κοινοποίηση αναφοράς
+        {demo ? 'Δημιουργία PDF' : 'Κοινοποίηση αναφοράς'}
       </Button>
       {!file && error && (
         <Alert color="red" role="alert">
@@ -62,7 +64,7 @@ export function ReportShare({ report, title }: { report: RefObject<HTMLElement |
       {file && (
         <Modal
           opened
-          title="Κοινοποίηση αναφοράς"
+          title={demo ? 'Δοκιμαστική αναφορά PDF' : 'Κοινοποίηση αναφοράς'}
           centered
           closeButtonProps={{ 'aria-label': 'Κλείσιμο κοινοποίησης' }}
           onClose={() => {
@@ -72,11 +74,13 @@ export function ReportShare({ report, title }: { report: RefObject<HTMLElement |
         >
           <Stack>
             <Text size="sm">{file.name}</Text>
-            <Text size="sm" c="dimmed">
-              {canShare
-                ? 'Διάλεξε Outlook ή άλλη εφαρμογή email από το μενού κοινοποίησης. Συμπλήρωσε τον παραλήπτη εκεί.'
-                : 'Η συσκευή δεν προσφέρει κοινοποίηση αρχείων από τον browser. Κατέβασε το PDF και επισύναψέ το στο email.'}
-            </Text>
+            {!demo && (
+              <Text size="sm" c="dimmed">
+                {canShare
+                  ? 'Διάλεξε Outlook ή άλλη εφαρμογή email από το μενού κοινοποίησης. Συμπλήρωσε τον παραλήπτη εκεί.'
+                  : 'Η συσκευή δεν προσφέρει κοινοποίηση αρχείων από τον browser. Κατέβασε το PDF και επισύναψέ το στο email.'}
+              </Text>
+            )}
             {error && (
               <Alert color="red" role="alert">
                 {error}
@@ -91,9 +95,11 @@ export function ReportShare({ report, title }: { report: RefObject<HTMLElement |
               <Button variant={canShare ? 'default' : 'filled'} onClick={() => download(file)}>
                 Λήψη PDF
               </Button>
-              <Anchor size="sm" href={`mailto:?subject=${encodeURIComponent(file.name.replace(/\.pdf$/, ''))}`}>
-                Άνοιγμα email
-              </Anchor>
+              {!demo && (
+                <Anchor size="sm" href={`mailto:?subject=${encodeURIComponent(file.name.replace(/\.pdf$/, ''))}`}>
+                  Άνοιγμα email
+                </Anchor>
+              )}
             </Group>
           </Stack>
         </Modal>

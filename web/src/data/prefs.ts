@@ -18,7 +18,8 @@ export interface Prefs {
   report?: ReportPreferences;
   matrixColumns?: MatrixColumns;
 }
-const LS_KEY = 'leadscrm:v2';
+const demo = import.meta.env.MODE === 'demo';
+const LS_KEY = demo ? 'leadscrm:demo:v2' : 'leadscrm:v2';
 let prefs: Prefs = read();
 let serverAll: Record<string, unknown> = {};
 let uid = '';
@@ -76,6 +77,7 @@ export async function flushPrefs() {
   await supabase.from('user_prefs').upsert({ user_id: uid, prefs: serverAll, updated_at: new Date().toISOString() });
 }
 export async function loadPrefs(userId: string) {
+  if (demo) return;
   uid = userId;
   syncOn = false;
   const { data, error } = await supabase.from('user_prefs').select('prefs').eq('user_id', userId).maybeSingle();

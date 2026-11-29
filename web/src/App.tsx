@@ -1,4 +1,4 @@
-import { Button, Center, Loader } from '@mantine/core';
+import { Alert, Button, Center, Loader } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useHash } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
@@ -22,7 +22,10 @@ import { HistoryPage } from './pages/HistoryPage';
 import { ReportPage } from './pages/ReportPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SummaryPage } from './pages/SummaryPage';
+import { DemoFloorPlans } from './demo/FloorPlans';
 import { TrackingPage } from './pages/TrackingPage';
+
+const demo = import.meta.env.MODE === 'demo';
 
 const NAV: NavItem[] = [
   { id: 'tracking', label: 'Παρακολούθηση' },
@@ -54,7 +57,7 @@ export function App() {
     const usageTimer = window.setInterval(() => void flushTraffic(), 60_000);
     void loadPrefs(uid);
     void store.load();
-    store.startLive();
+    if (!demo) store.startLive();
     let hiddenAt = 0;
     const onVis = () => {
       if (document.hidden) {
@@ -101,8 +104,8 @@ export function App() {
       items={NAV}
       current={page.id}
       onNavigate={(id) => setHash(`#${id}`)}
-      onLogout={() => void logout()}
-      onInstall={promptInstall}
+      onLogout={demo ? undefined : () => void logout()}
+      onInstall={demo ? undefined : promptInstall}
       toolbar={
         <>
           <Button disabled={state !== 'ready'} onClick={() => setCreatingLead(true)}>
@@ -126,6 +129,11 @@ export function App() {
         </>
       }
     >
+      {demo && (
+        <Alert title="Δοκιμαστική έκδοση" mb="md">
+          Οι εταιρείες και οι επαφές είναι φανταστικές. Οι αλλαγές στις εγγραφές χάνονται με την ανανέωση.
+        </Alert>
+      )}
       {page.id === 'tracking' ? (
         <TrackingPage
           onOpenCompany={openCompany}
@@ -140,7 +148,11 @@ export function App() {
       ) : page.id === 'report' ? (
         <ReportPage email={session.user.email ?? ''} />
       ) : page.id === 'floor-plans' ? (
-        <FloorPlansPage key={session.user.id} />
+        demo ? (
+          <DemoFloorPlans />
+        ) : (
+          <FloorPlansPage key={session.user.id} />
+        )
       ) : page.id === 'settings' ? (
         <SettingsPage userId={session.user.id} />
       ) : (

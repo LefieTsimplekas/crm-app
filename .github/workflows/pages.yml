@@ -1,6 +1,7 @@
 # Χτίζει και δημοσιεύει την εφαρμογή στο GitHub Pages:
 #   /crm-app/        → React (web/)
 #   /crm-app/next/   → ανακατεύθυνση στην κύρια διεύθυνση
+#   /crm-app/demo/   → παρουσίαση με δοκιμαστικά δεδομένα
 #   /crm-app/legacy/ → εφεδρική έκδοση HTML
 name: Δημοσίευση στο GitHub Pages
 
@@ -39,6 +40,7 @@ jobs:
           npm run format:check
           npm test
       - run: npm run build
+      - run: npm run build:demo
       - name: Συναρμολόγηση σελίδας
         working-directory: .
         run: bash .github/scripts/assemble-pages.sh
