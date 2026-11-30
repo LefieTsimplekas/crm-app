@@ -6,25 +6,36 @@
   position: sticky;
   inset-block-end: 0;
   z-index: 3;
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 4px 8px;
-  box-sizing: border-box;
-  background: var(--crm-surface);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: 6px;
-  accent-color: var(--mantine-primary-color-filled);
-  cursor: ew-resize;
+  height: 14px;
 }
 
-.bar:focus-visible {
+.bar:not([data-overflow]) {
+  display: none;
+}
+
+.bar:has(:focus-visible) {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: -2px;
 }
 
-.bar[hidden] {
-  display: none;
+.track,
+.track:hover {
+  background: var(--crm-surface);
+  border: 1px solid var(--mantine-color-default-border);
+  padding: 1px;
+}
+
+.thumb {
+  border-radius: 2px;
+  background: var(--mantine-color-dimmed);
+}
+
+.thumb:hover {
+  background: var(--mantine-color-text);
+}
+
+.spacer {
+  height: 1px;
 }
 
 @media print {
