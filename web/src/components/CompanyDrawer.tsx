@@ -10,6 +10,7 @@ import { CompanyDetailsForm } from './CompanyDetailsForm';
 import classes from './CompanyDrawer.module.css';
 import { ContactForm } from './ContactForm';
 import { Emails } from './Emails';
+import { MergeCompanyDialog } from './MergeCompanyDialog';
 import { OfferForm } from './OfferForm';
 import { LeadForm } from './LeadForm';
 import { RemoveCompanyItemDialog, type CompanyItemToRemove } from './RemoveCompanyItemDialog';
@@ -19,7 +20,7 @@ type Editor =
   | { code: number; kind: 'action'; action?: ActionRow; year?: number }
   | { code: number; kind: 'offer'; lead: LeadRow }
   | { code: number; kind: 'lead'; lead?: LeadRow }
-  | { code: number; kind: 'company' | 'rename' }
+  | { code: number; kind: 'company' | 'rename' | 'merge' }
   | { code: number; kind: 'remove'; item: CompanyItemToRemove };
 
 function Field({ label, children, full }: { label: string; children: ReactNode; full?: boolean }) {
@@ -116,6 +117,16 @@ export function CompanyDrawer({
                   >
                     Μετονομασία
                   </Button>
+                  {import.meta.env.MODE !== 'demo' && (
+                    <Button
+                      size="compact-sm"
+                      variant="outline"
+                      className={classes.outlineAction}
+                      onClick={() => setEditing({ code: company.code, kind: 'merge' })}
+                    >
+                      Συγχώνευση
+                    </Button>
+                  )}
                   <Button
                     size="compact-sm"
                     variant="outline"
@@ -319,6 +330,9 @@ export function CompanyDrawer({
           </Drawer.Body>
         </Drawer.Content>
       </Drawer.Root>
+      {company && activeEditor?.kind === 'merge' && (
+        <MergeCompanyDialog company={company} onClose={closeForm} onSaved={saved} />
+      )}
       {company && activeEditor?.kind === 'remove' && (
         <RemoveCompanyItemDialog
           companyCode={company.code}
