@@ -13,6 +13,7 @@ import { usePref } from '../data/prefs';
 import { columnValue, filterTableRows, type ColumnValues, type FilterColumn } from '../domain/columnFilters';
 import { ColumnFilter } from './ColumnFilter';
 import classes from './DataTable.module.css';
+import { HorizontalTableScroll } from './HorizontalTableScroll';
 
 export interface Column<T> extends FilterColumn<T> {
   label: string;
@@ -154,7 +155,7 @@ export function DataTable<T>({
           )}
         </Group>
       )}
-      <Table.ScrollContainer minWidth={480} className={classes.scroll}>
+      <HorizontalTableScroll label={caption} minWidth={480} className={classes.scroll}>
         <Table stickyHeader highlightOnHover className={classes.table}>
           <VisuallyHidden component="caption">{caption}</VisuallyHidden>
           <Table.Thead>
@@ -260,7 +261,7 @@ export function DataTable<T>({
             })}
           </Table.Tbody>
         </Table>
-      </Table.ScrollContainer>
+      </HorizontalTableScroll>
       {pagination && totalPages > 1 && (
         <Pagination
           className={classes.pagination}
