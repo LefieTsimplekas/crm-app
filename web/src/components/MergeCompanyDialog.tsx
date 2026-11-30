@@ -112,9 +112,8 @@ export function MergeCompanyDialog({
           </List>
           {preview.conflicts.length ? (
             <Alert color="orange" role="status">
-              Υπάρχει lead και στις δύο καρτέλες για {preview.conflicts.join(', ')}. Συγκρίνετε πρώτα τα δύο leads και
-              κρατήστε τα στοιχεία που χρειάζεστε στη σωστή καρτέλα πριν αφαιρέσετε το διπλό lead. Η συγχώνευση είναι
-              διαθέσιμη όταν απομένει ένα lead ανά χρονιά.
+              Υπάρχει lead και στις δύο καρτέλες για {preview.conflicts.join(', ')}. Χρειάζεται πρώτα έλεγχος των δύο
+              leads και του ιστορικού τους. Μέχρι τότε η συγχώνευση παραμένει σε εκκρεμότητα.
             </Alert>
           ) : (
             <Alert color="orange">
