@@ -48,11 +48,8 @@ export function MergeCompanyDialog({
       });
       if (resultError) {
         setPreview(null);
-        setError(
-          resultError.code === 'PGRST202'
-            ? 'Η συγχώνευση χρειάζεται ενεργοποίηση στο Supabase.'
-            : resultError.message,
-        );
+        const missing = 'Η συγχώνευση χρειάζεται ενεργοποίηση στο Supabase.';
+        setError(resultError.code === 'PGRST202' ? missing : resultError.message);
         return;
       }
       if (!preview) {
