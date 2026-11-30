@@ -1,6 +1,7 @@
 import { ActionIcon, Button, Checkbox, Collapse, Group, Paper, Stack, Table, Text } from '@mantine/core';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { useState } from 'react';
+import { HorizontalTableScroll } from '../components/HorizontalTableScroll';
 import { usePref } from '../data/prefs';
 import type { buildReport } from '../domain/report';
 import { buildOriginStageMatrix, defaultMatrixColumns } from '../domain/reportMetrics';
@@ -104,52 +105,48 @@ export function ReportOriginStage({
           Επίλεξε τουλάχιστον μία στήλη για να εμφανιστεί ο πίνακας.
         </Text>
       ) : (
-        <>
-          {/* Ο πίνακας έχει οριζόντια κύλιση και πρέπει να δέχεται εστίαση από το πληκτρολόγιο. */}
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-          <div className={classes.matrixScroll} tabIndex={0} role="region" aria-label={title}>
-            <Table
-              striped
-              withTableBorder
-              withColumnBorders
-              data-report-matrix
-              className={classes.matrix}
-              aria-label={title}
-            >
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th scope="col">Προέλευση</Table.Th>
-                  {columns.map(({ key, label }) => (
-                    <Table.Th key={key} scope="col">
-                      {label}
-                    </Table.Th>
-                  ))}
-                  <Table.Th scope="col">Σύνολο</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {rows.map(({ key, label, counts, total }) => (
-                  <Table.Tr key={key}>
-                    <Table.Th scope="row">{label}</Table.Th>
-                    {columns.map((column, index) => (
-                      <Table.Td key={column.key}>{counts[index]}</Table.Td>
-                    ))}
-                    <Table.Td fw={700}>{total}</Table.Td>
-                  </Table.Tr>
+        <HorizontalTableScroll label={title} className={classes.matrixScroll}>
+          <Table
+            striped
+            withTableBorder
+            withColumnBorders
+            data-report-matrix
+            className={classes.matrix}
+            aria-label={title}
+          >
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th scope="col">Προέλευση</Table.Th>
+                {columns.map(({ key, label }) => (
+                  <Table.Th key={key} scope="col">
+                    {label}
+                  </Table.Th>
                 ))}
-              </Table.Tbody>
-              <Table.Tfoot>
-                <Table.Tr>
-                  <Table.Th scope="row">Σύνολο</Table.Th>
-                  {columns.map(({ key, total }) => (
-                    <Table.Td key={key}>{total}</Table.Td>
+                <Table.Th scope="col">Σύνολο</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {rows.map(({ key, label, counts, total }) => (
+                <Table.Tr key={key}>
+                  <Table.Th scope="row">{label}</Table.Th>
+                  {columns.map((column, index) => (
+                    <Table.Td key={column.key}>{counts[index]}</Table.Td>
                   ))}
-                  <Table.Td>{total}</Table.Td>
+                  <Table.Td fw={700}>{total}</Table.Td>
                 </Table.Tr>
-              </Table.Tfoot>
-            </Table>
-          </div>
-        </>
+              ))}
+            </Table.Tbody>
+            <Table.Tfoot>
+              <Table.Tr>
+                <Table.Th scope="row">Σύνολο</Table.Th>
+                {columns.map(({ key, total }) => (
+                  <Table.Td key={key}>{total}</Table.Td>
+                ))}
+                <Table.Td>{total}</Table.Td>
+              </Table.Tr>
+            </Table.Tfoot>
+          </Table>
+        </HorizontalTableScroll>
       )}
     </>
   );
