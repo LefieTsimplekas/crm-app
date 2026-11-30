@@ -72,9 +72,7 @@ export function MergeCompanyDialog({
   return (
     <CompanyFormDialog
       title="Συγχώνευση διπλής εταιρείας"
-      submitLabel={
-        preview?.conflicts.length ? 'Υπάρχουν κοινές χρονιές' : preview ? 'Επιβεβαίωση συγχώνευσης' : 'Προεπισκόπηση'
-      }
+      submitLabel={preview ? 'Επιβεβαίωση συγχώνευσης' : 'Προεπισκόπηση'}
       submitDisabled={Boolean(preview?.conflicts.length)}
       pending={pending}
       onClose={onClose}
