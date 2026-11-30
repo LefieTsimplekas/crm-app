@@ -1,4 +1,4 @@
-import { Table } from '@mantine/core';
+import { ScrollArea, Table } from '@mantine/core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import classes from './HorizontalTableScroll.module.css';
 
@@ -11,32 +11,41 @@ type Props = {
 
 export function HorizontalTableScroll({ label, className, minWidth, children }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const controlRef = useRef<HTMLInputElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const barViewportRef = useRef<HTMLDivElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    const control = controlRef.current;
-    if (!viewport || !control) return;
+    const bar = barRef.current;
+    const barViewport = barViewportRef.current;
+    const spacer = spacerRef.current;
+    if (!viewport || !bar || !barViewport || !spacer) return;
 
-    const syncPosition = () => {
-      control.value = String(viewport.scrollLeft);
+    const syncBar = () => {
+      barViewport.scrollLeft = viewport.scrollLeft;
+    };
+    const syncTable = () => {
+      viewport.scrollLeft = barViewport.scrollLeft;
     };
     const syncSize = () => {
-      const max = viewport.scrollWidth - viewport.clientWidth;
-      control.max = String(max);
-      control.hidden = max < 1;
-      syncPosition();
+      const overflow = viewport.scrollWidth - viewport.clientWidth;
+      spacer.style.width = `calc(100% + ${overflow}px)`;
+      bar.toggleAttribute('data-overflow', overflow > 0);
+      syncBar();
     };
 
     const observer = new ResizeObserver(syncSize);
     observer.observe(viewport);
     const table = viewport.querySelector('table');
     if (table) observer.observe(table);
-    viewport.addEventListener('scroll', syncPosition, { passive: true });
+    viewport.addEventListener('scroll', syncBar, { passive: true });
+    barViewport.addEventListener('scroll', syncTable, { passive: true });
     syncSize();
     return () => {
       observer.disconnect();
-      viewport.removeEventListener('scroll', syncPosition);
+      viewport.removeEventListener('scroll', syncBar);
+      barViewport.removeEventListener('scroll', syncTable);
     };
   }, [minWidth]);
 
@@ -51,20 +60,29 @@ export function HorizontalTableScroll({ label, className, minWidth, children }: 
           {children}
         </Table.ScrollContainer>
       )}
-      <input
-        ref={controlRef}
-        type="range"
-        min={0}
-        step={1}
-        defaultValue={0}
-        hidden
-        aria-label={`Οριζόντια κύλιση – ${label}`}
-        className={classes.bar}
-        onInput={(event) => {
-          const viewport = viewportRef.current;
-          if (viewport) viewport.scrollLeft = event.currentTarget.valueAsNumber;
+      <ScrollArea
+        ref={barRef}
+        viewportRef={barViewportRef}
+        viewportProps={{
+          'aria-label': `Οριζόντια κύλιση – ${label}`,
+          role: 'region',
+          tabIndex: 0,
+          onKeyDown: (event) => {
+            const barViewport = event.currentTarget;
+            if (event.key === 'Home' || event.key === 'End') {
+              event.preventDefault();
+              barViewport.scrollLeft = event.key === 'Home' ? 0 : barViewport.scrollWidth;
+            }
+          },
         }}
-      />
+        className={classes.bar}
+        classNames={{ scrollbar: classes.track, thumb: classes.thumb }}
+        type="always"
+        scrollbars="x"
+        scrollbarSize={14}
+      >
+        <div ref={spacerRef} className={classes.spacer} aria-hidden="true" />
+      </ScrollArea>
     </div>
   );
 }
