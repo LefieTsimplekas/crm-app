@@ -6,6 +6,7 @@ export function CompanyFormDialog({
   title,
   submitLabel,
   pending,
+  submitDisabled = false,
   danger = false,
   wide = false,
   onClose,
@@ -15,6 +16,7 @@ export function CompanyFormDialog({
   title: string;
   submitLabel: string;
   pending: boolean;
+  submitDisabled?: boolean;
   danger?: boolean;
   wide?: boolean;
   onClose: () => void;
@@ -58,7 +60,7 @@ export function CompanyFormDialog({
           >
             Άκυρο
           </Button>
-          <Button type="submit" loading={pending} color={danger ? 'red' : undefined}>
+          <Button type="submit" loading={pending} disabled={submitDisabled} color={danger ? 'red' : undefined}>
             {submitLabel}
           </Button>
         </Group>
