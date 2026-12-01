@@ -1,4 +1,15 @@
-import { Alert, NativeSelect, NumberInput, SimpleGrid, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
+import {
+  Alert,
+  NativeSelect,
+  NumberInput,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Table,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { useRef, useState } from 'react';
 import { loadOfferBankDetails } from '../data/offerBankDetails';
 import { calculateOffer, defaultPayment, offerLines, type OfferLanguage, type OfferNumbers } from '../domain/offer';
@@ -62,13 +73,23 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
   const [hall, setHall] = useState(seed.hall ?? '');
   const [stand, setStand] = useState(seed.stand ?? '');
   const [quantities, setQuantities] = useState<OfferNumbers['quantities']>({ s1: seed.sqm ?? '' });
+  const [manualDiscount, setManualDiscount] = useState(false);
   const [discount, setDiscount] = useState<number | string>(0);
   const [extraDiscount, setExtraDiscount] = useState<number | string>(0);
   const [banks, setBanks] = useState(() => loadOfferBankDetails(userId));
   const [error, setError] = useState('');
   const [printing, setPrinting] = useState(false);
   const documentRef = useRef<HTMLElement>(null);
-  const totals = calculateOffer({ ...prefs, quantities, discount, extraDiscount });
+  const totals = calculateOffer({
+    ...prefs,
+    quantities,
+    discount: manualDiscount ? discount : undefined,
+    extraDiscount,
+  });
+  const spaceDiscountRows = [
+    { ...totals.spaceDiscounts.indoor, label: 'Έκπτωση στεγασμένου χώρου', english: 'Indoor space discount' },
+    { ...totals.spaceDiscounts.outdoor, label: 'Έκπτωση υπαίθριου χώρου', english: 'Outdoor space discount' },
+  ].filter(({ value }) => value > 0);
   const en = prefs.language === 'en';
   const lang = en ? 'en-GB' : 'el-GR';
   const money = (value: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR' }).format(value);
@@ -171,8 +192,16 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
+          <Switch
+            label="Χειροκίνητη έκπτωση χώρου"
+            description="Η αυτόματη έκπτωση υπολογίζεται χωριστά για το σύνολο των στεγασμένων και των υπαίθριων τ.μ."
+            checked={manualDiscount}
+            onChange={(event) => setManualDiscount(event.currentTarget.checked)}
+          />
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-            <NumberInput label="Έκπτωση χώρου (%)" min={0} max={100} value={discount} onChange={setDiscount} />
+            {manualDiscount && (
+              <NumberInput label="Έκπτωση χώρου (%)" min={0} max={100} value={discount} onChange={setDiscount} />
+            )}
             <NumberInput
               label="Επιπλέον έκπτωση (%)"
               min={0}
@@ -217,10 +246,14 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
             <span>Χώρος</span>
             <strong>{money(totals.space)}</strong>
           </div>
-          <div>
-            <span>Έκπτωση χώρου</span>
-            <strong>{money(-totals.discount)}</strong>
-          </div>
+          {spaceDiscountRows.map(({ label, rate, value }) => (
+            <div key={label}>
+              <span>
+                {label} ({rate}%)
+              </span>
+              <strong>{money(-value)}</strong>
+            </div>
+          ))}
           {totals.extraDiscount > 0 && (
             <div>
               <span>Επιπλέον έκπτωση</span>
@@ -277,12 +310,14 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
                     <td>{money(totals.lines[key])}</td>
                   </tr>
                 ))}
-              {!!totals.discount && (
-                <tr>
-                  <td>{en ? 'Space discount' : 'Έκπτωση χώρου'}</td>
-                  <td>{money(-totals.discount)}</td>
+              {spaceDiscountRows.map(({ label, english, rate, value }) => (
+                <tr key={label}>
+                  <td>
+                    {en ? english : label} ({rate}%)
+                  </td>
+                  <td>{money(-value)}</td>
                 </tr>
-              )}
+              ))}
               {!!totals.extraDiscount && (
                 <tr>
                   <td>{en ? 'Additional discount' : 'Επιπλέον έκπτωση'}</td>
