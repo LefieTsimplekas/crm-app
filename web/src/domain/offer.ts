@@ -15,7 +15,7 @@ type Amount = number | string;
 export type OfferNumbers = {
   prices: Partial<Record<Line, Amount>>;
   quantities: Partial<Record<Line, Amount>>;
-  discount: Amount;
+  discount?: Amount;
   extraDiscount: Amount;
   registration: Amount;
   vat: Amount;
@@ -31,15 +31,33 @@ const amount = (value: Amount | undefined) => {
   return Number.isFinite(n) ? Math.max(0, n) : 0;
 };
 
+function spaceDiscountRate(sqm: number) {
+  if (sqm >= 100) return 20;
+  if (sqm >= 64) return 15;
+  if (sqm >= 40) return 10;
+  return 0;
+}
+
 export function calculateOffer(offer: OfferNumbers) {
   const lines = Object.fromEntries(
     offerLines.map(([key]) => [key, amount(offer.prices[key]) * amount(offer.quantities[key])]),
   ) as Record<Line, number>;
-  const space = lines.s1 + lines.s2 + lines.s3 + lines.s4 + lines.outdoor;
-  const discount = (space * Math.min(100, amount(offer.discount))) / 100;
+  const indoorKeys = ['s1', 's2', 's3', 's4'] as const;
+  const indoorSpace = indoorKeys.reduce((sum, key) => sum + lines[key], 0);
+  const indoorSqm = indoorKeys.reduce((sum, key) => sum + amount(offer.quantities[key]), 0);
+  const outdoorSqm = amount(offer.quantities.outdoor);
+  const space = indoorSpace + lines.outdoor;
+  const manualRate = offer.discount === undefined ? undefined : Math.min(100, amount(offer.discount));
+  const indoorRate = manualRate ?? spaceDiscountRate(indoorSqm);
+  const outdoorRate = manualRate ?? spaceDiscountRate(outdoorSqm);
+  const spaceDiscounts = {
+    indoor: { rate: indoorRate, value: (indoorSpace * indoorRate) / 100 },
+    outdoor: { rate: outdoorRate, value: (lines.outdoor * outdoorRate) / 100 },
+  };
+  const discount = spaceDiscounts.indoor.value + spaceDiscounts.outdoor.value;
   const extraDiscount = ((space - discount) * Math.min(100, amount(offer.extraDiscount))) / 100;
   const net = space - discount - extraDiscount + lines.mini + lines.booth + lines.stage + amount(offer.registration);
   const total = net > 100 ? net : 0; // ίδιος κανόνας με το πρότυπο Excel
   const vat = (total * amount(offer.vat)) / 100;
-  return { lines, space, discount, extraDiscount, total, vat, final: total + vat };
+  return { lines, space, spaceDiscounts, discount, extraDiscount, total, vat, final: total + vat };
 }

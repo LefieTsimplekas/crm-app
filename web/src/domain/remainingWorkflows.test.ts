@@ -24,6 +24,39 @@ describe('εισαγωγή εταιρειών', () => {
 });
 
 describe('οικονομικές προσφορές', () => {
+  it('αθροίζει τις στεγασμένες γραμμές και υπολογίζει χωριστή έκπτωση για τον υπαίθριο χώρο', () => {
+    const offer = calculateOffer({
+      prices: { s1: 130, s2: 140, outdoor: 60, booth: 35 },
+      quantities: { s1: 60, s2: 10, outdoor: 40, booth: 70 },
+      extraDiscount: 0,
+      registration: 110,
+      vat: 24,
+    });
+
+    expect(offer.spaceDiscounts).toEqual({ indoor: { rate: 15, value: 1380 }, outdoor: { rate: 10, value: 240 } });
+    expect(offer.total).toBe(12540);
+  });
+
+  it.each([
+    [39.5, 0],
+    [40, 10],
+    [63.5, 10],
+    [64, 15],
+    [99.5, 15],
+    [100, 20],
+  ])('εφαρμόζει στα %s τ.μ. έκπτωση %s%%', (sqm, rate) => {
+    const offer = calculateOffer({
+      prices: { s1: 130, outdoor: 60 },
+      quantities: { s1: sqm, outdoor: sqm },
+      extraDiscount: 0,
+      registration: 110,
+      vat: 24,
+    });
+
+    expect(offer.spaceDiscounts.indoor.rate).toBe(rate);
+    expect(offer.spaceDiscounts.outdoor.rate).toBe(rate);
+  });
+
   it('εφαρμόζει τις διαδοχικές εκπτώσεις στον χώρο και ΦΠΑ στο καθαρό σύνολο', () => {
     const offer = calculateOffer({
       prices: { s1: 140, booth: 35 },
