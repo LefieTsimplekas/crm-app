@@ -83,6 +83,7 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
   }),
   col('Χρονιά', (r) => r.lead.year, { align: 'right' }),
   col('Κλάδος', (r) => r.lead.company?.row.sector, { minWidth: 130 }),
+  col('FG/RET', (r) => r.lead.company?.row.fgret, { noWrap: true }),
   col('Λόγος ακύρωσης', (r) => r.lead.row.cancel_reason, { minWidth: 130 }),
   col('Hall', (r) => r.lead.row.hall, { noWrap: true }),
   col('Αριθμός Stand', (r) => r.lead.row.stand, { noWrap: true }),
