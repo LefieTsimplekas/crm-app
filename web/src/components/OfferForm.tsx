@@ -1,5 +1,7 @@
 import {
   Alert,
+  Button,
+  Group,
   NativeSelect,
   NumberInput,
   SimpleGrid,
@@ -16,6 +18,7 @@ import { calculateOffer, defaultPayment, offerLines, type OfferLanguage, type Of
 import { CompanyFormDialog } from './CompanyFormDialog';
 import classes from './DocumentTools.module.css';
 import './offerDocument.css';
+import { offerFileName, saveOfferPdf } from './offerPdf';
 import printStyles from './offerDocument.css?inline';
 
 export type OfferSeed = { company?: string; hall?: string; stand?: string; sqm?: number | string };
@@ -78,7 +81,7 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
   const [extraDiscount, setExtraDiscount] = useState<number | string>(0);
   const [banks, setBanks] = useState(() => loadOfferBankDetails(userId));
   const [error, setError] = useState('');
-  const [printing, setPrinting] = useState(false);
+  const [busy, setBusy] = useState(false);
   const documentRef = useRef<HTMLElement>(null);
   const totals = calculateOffer({
     ...prefs,
@@ -95,34 +98,45 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
   const money = (value: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR' }).format(value);
   const title = (en ? 'FINANCIAL OFFER' : 'ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ') + (demo ? ' · DEMO' : '');
 
-  async function print() {
-    if (!documentRef.current || printing) return;
+  async function exportOffer(action: 'save' | 'print') {
+    if (!documentRef.current || busy) return;
     setError('');
-    setPrinting(true);
+    setBusy(true);
     try {
+      const filename = offerFileName(company);
+      if (action === 'print') {
+        await printOffer(documentRef.current, filename.slice(0, -4));
+      } else if (!(await saveOfferPdf(documentRef.current, filename))) {
+        return;
+      }
       try {
         localStorage.setItem(storageKey, JSON.stringify(prefs));
       } catch {
         /* Προσωρινές ρυθμίσεις. */
       }
-      await printOffer(documentRef.current, `${title} ${company}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Η εκτύπωση δεν ήταν διαθέσιμη.');
+      setError(
+        action === 'save'
+          ? 'Η αποθήκευση του PDF απέτυχε. Δοκιμάστε ξανά.'
+          : cause instanceof Error
+            ? cause.message
+            : 'Η εκτύπωση δεν ήταν διαθέσιμη.',
+      );
     } finally {
-      setPrinting(false);
+      setBusy(false);
     }
   }
 
   return (
     <CompanyFormDialog
       title="Οικονομική προσφορά"
-      submitLabel="PDF / Εκτύπωση"
-      pending={printing}
+      submitLabel="Αποθήκευση PDF"
+      pending={busy}
       wide
       onClose={onClose}
       onSubmit={(event) => {
         event.preventDefault();
-        void print();
+        void exportOffer('save');
       }}
     >
       <div className={classes.offerGrid}>
@@ -148,7 +162,6 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
           <TextInput
             label="Επωνυμία εταιρείας"
             data-autofocus
-            required
             value={company}
             onChange={(event) => setCompany(event.currentTarget.value)}
           />
@@ -275,9 +288,20 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
         </aside>
       </div>
       <Stack gap={4}>
-        <Text size="sm" fw={600}>
-          Προεπισκόπηση PDF
-        </Text>
+        <Group justify="space-between">
+          <Text size="sm" fw={600}>
+            Προεπισκόπηση PDF
+          </Text>
+          <Button
+            type="button"
+            variant="default"
+            size="compact-sm"
+            disabled={busy}
+            onClick={() => void exportOffer('print')}
+          >
+            Εκτύπωση
+          </Button>
+        </Group>
         <article className="crm-offer-document" lang={prefs.language} ref={documentRef}>
           <img
             src={new URL(`${import.meta.env.BASE_URL}img/logo-offer.jpg`, window.location.href).href}
