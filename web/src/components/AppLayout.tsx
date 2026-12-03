@@ -1,4 +1,4 @@
-import { Button, Title, UnstyledButton } from '@mantine/core';
+import { Badge, Button, Title, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
 import classes from './AppLayout.module.css';
 import { ExportExcelButton } from './ExportExcelButton';
@@ -11,7 +11,8 @@ interface Props {
   email: string;
   live: boolean;
   items: NavItem[];
-  current: string;
+  current?: string;
+  readOnly: boolean;
   onNavigate: (id: string) => void;
   onLogout?: () => void;
   onInstall?: () => void;
@@ -19,7 +20,18 @@ interface Props {
   children: ReactNode;
 }
 
-export function AppLayout({ email, live, items, current, onNavigate, onLogout, onInstall, toolbar, children }: Props) {
+export function AppLayout({
+  email,
+  live,
+  items,
+  current,
+  readOnly,
+  onNavigate,
+  onLogout,
+  onInstall,
+  toolbar,
+  children,
+}: Props) {
   return (
     <>
       <header className={classes.header}>
@@ -42,7 +54,7 @@ export function AppLayout({ email, live, items, current, onNavigate, onLogout, o
                 Εγκατάσταση εφαρμογής
               </Button>
             )}
-            <ExportExcelButton />
+            {readOnly ? <Badge variant="light">Μόνο ανάγνωση</Badge> : <ExportExcelButton />}
             {onLogout && (
               <Button variant="outline" onClick={onLogout}>
                 Αποσύνδεση
@@ -62,9 +74,11 @@ export function AppLayout({ email, live, items, current, onNavigate, onLogout, o
             </UnstyledButton>
           ))}
         </nav>
-        <div className={classes.toolbar} aria-label="Ενέργειες CRM" role="group">
-          {toolbar}
-        </div>
+        {!readOnly && (
+          <div className={classes.toolbar} aria-label="Ενέργειες CRM" role="group">
+            {toolbar}
+          </div>
+        )}
       </header>
       <main className={classes.main}>{children}</main>
     </>

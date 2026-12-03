@@ -37,7 +37,7 @@ export function TrackingPage({
   onQuickAction,
 }: {
   onOpenCompany: (code: number) => void;
-  onQuickAction: (code: number, year: number) => void;
+  onQuickAction?: (code: number, year: number) => void;
 }) {
   const { state, error, data, derived } = useData();
   const [cols, setCols] = usePref('cols', DEFAULT_COLUMNS);
@@ -194,19 +194,23 @@ export function TrackingPage({
           filterState={{ values: columnValues, onChange: setColumnValues }}
           rows={rows}
           rowKey={(r) => r.lead.id}
-          leading={{
-            label: 'Νέα ενέργεια',
-            render: ({ lead }) =>
-              lead.company && (
-                <Button
-                  size="compact-xs"
-                  aria-label={`Νέα ενέργεια για ${lead.companyName}, ${lead.year}`}
-                  onClick={() => onQuickAction(lead.code, lead.year)}
-                >
-                  + Ενέργεια
-                </Button>
-              ),
-          }}
+          leading={
+            onQuickAction
+              ? {
+                  label: 'Νέα ενέργεια',
+                  render: ({ lead }) =>
+                    lead.company && (
+                      <Button
+                        size="compact-xs"
+                        aria-label={`Νέα ενέργεια για ${lead.companyName}, ${lead.year}`}
+                        onClick={() => onQuickAction(lead.code, lead.year)}
+                      >
+                        + Ενέργεια
+                      </Button>
+                    ),
+                }
+              : undefined
+          }
           rowAction={(r) => (r.lead.company ? () => onOpenCompany(r.lead.code) : undefined)}
           rowStyle={(r) => (r.lead.open && rowBg[r.signal] ? { background: rowBg[r.signal] } : undefined)}
         />

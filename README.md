@@ -71,3 +71,32 @@ npm run build
 - [Αρχική ρύθμιση συγχρονισμού κατόψεων](docs/floor-plan-sync.md)
 - [Κατάλογος και διαχείριση κατόψεων](docs/floor-plan-catalog.md)
 - [Αποστολή αναφοράς μέσω Resend ή Gmail](docs/report-email.md)
+
+## Λογαριασμοί μόνο ανάγνωσης
+
+Πριν από τη δημοσίευση της αλλαγής στο GitHub Pages, εκτέλεσε το [`db/crm_readers.sql`](db/crm_readers.sql) στο Supabase SQL Editor. Έπειτα δημοσίευσε τις ενημερωμένες Edge Functions `send-report` και `suggest-sector`, εφόσον χρησιμοποιούνται, με τις υπάρχουσες ρυθμίσεις τους. Ο έλεγχος δικαιωμάτων απαιτεί τη νέα δομή στη βάση.
+
+Δημιούργησε πρώτα τον λογαριασμό από **Authentication → Users**. Στο SQL Editor αντικατάστησε το ενδεικτικό email και διάλεξε τις καρτέλες του λογαριασμού:
+
+```sql
+insert into public.crm_readers (user_id, tabs)
+select id, array['tracking', 'companies', 'summary']
+from auth.users
+where lower(email) = lower('viewer@example.com')
+on conflict (user_id) do update set tabs = excluded.tabs
+returning user_id, tabs;
+```
+
+| Κωδικός | Καρτέλα |
+| --- | --- |
+| `tracking` | Παρακολούθηση |
+| `companies` | Εταιρείες |
+| `history` | Ενέργειες |
+| `summary` | Σύνοψη |
+| `report` | Αναφορά |
+| `floor-plans` | Κατόψεις |
+| `help` | Οδηγίες |
+
+Η εντολή πρέπει να επιστρέψει μία εγγραφή. Αν επιστρέψει καμία, έλεγξε το email στο Authentication. Ο χρήστης ανοίγει την κύρια εφαρμογή και ανανεώνει τη σελίδα μετά από αλλαγή δικαιωμάτων. Οι λογαριασμοί χωρίς εγγραφή στο `crm_readers` διατηρούν τα δικαιώματά τους.
+
+Οι αλλαγές σε εταιρείες, leads, επαφές, ενέργειες, λίστες και κατόψεις αποκλείονται στη βάση για τον αναγνώστη. Οι καρτέλες καθορίζουν την πλοήγηση. Τα κοινά στοιχεία των εταιρειών, όπως το ιστορικό στην καρτέλα εταιρείας, παραμένουν ορατά όπου χρησιμοποιούνται. Για τις Κατόψεις απαιτείται επιπλέον έγκριση μέσω `floor_plan_viewers`. Αν εγκατασταθούν οι πίνακες κατόψεων αργότερα, εκτέλεσε ξανά το `db/crm_readers.sql`.

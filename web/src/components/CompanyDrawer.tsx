@@ -34,17 +34,19 @@ function Field({ label, children, full }: { label: string; children: ReactNode; 
 
 export function CompanyDrawer({
   userId,
+  readOnly,
   opened,
   company,
   onClose,
 }: {
   userId: string;
+  readOnly: boolean;
   opened: boolean;
   company?: Company;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<Editor | null>(null);
-  const activeEditor = opened && company && editing?.code === company.code ? editing : null;
+  const activeEditor = !readOnly && opened && company && editing?.code === company.code ? editing : null;
   const link = company?.row.files_link;
   const leads = [...(company?.leads ?? [])].sort((a, b) => b.year - a.year);
   const actions = [...(company?.actions ?? [])].sort((a, b) => b.day - a.day || b.id - a.id);
@@ -84,7 +86,7 @@ export function CompanyDrawer({
                 {company && <span className={classes.code}>Κωδ. {company.code}</span>}
                 {company?.name ?? 'Καρτέλα εταιρείας'}
               </Drawer.Title>
-              {company && (
+              {company && !readOnly && (
                 <Group gap="xs" className={classes.drawerActions}>
                   <Button
                     size="compact-sm"
@@ -152,14 +154,16 @@ export function CompanyDrawer({
                 <section className={classes.section}>
                   <Group justify="space-between" mb="xs">
                     <h3 className={classes.detailsHeading}>Στοιχεία</h3>
-                    <Button
-                      size="compact-sm"
-                      variant="default"
-                      aria-label="Επεξεργασία στοιχείων εταιρείας"
-                      onClick={() => setEditing({ code: company.code, kind: 'company' })}
-                    >
-                      Επεξεργασία
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        size="compact-sm"
+                        variant="default"
+                        aria-label="Επεξεργασία στοιχείων εταιρείας"
+                        onClick={() => setEditing({ code: company.code, kind: 'company' })}
+                      >
+                        Επεξεργασία
+                      </Button>
+                    )}
                   </Group>
                   <dl className={classes.grid}>
                     <Field label="Κλάδος">{company.row.sector || '—'}</Field>
@@ -181,6 +185,7 @@ export function CompanyDrawer({
                   </dl>
                 </section>
                 <CompanyContacts
+                  readOnly={readOnly}
                   company={company}
                   onEdit={(contact) => setEditing({ code: company.code, kind: 'contact', contact })}
                   onRemove={(contact) =>
@@ -202,44 +207,48 @@ export function CompanyDrawer({
                           <span className={classes.dot} data-open={lead.open} />
                           {lead.stage || '—'}
                         </span>
-                        <Button
-                          ml="auto"
-                          variant="default"
-                          size="compact-sm"
-                          onClick={() => setEditing({ code: company.code, kind: 'action', year: lead.year })}
-                        >
-                          + Ενέργεια
-                        </Button>
-                        <Button
-                          variant="default"
-                          size="compact-xs"
-                          aria-label={`Προσφορά lead ${lead.year}`}
-                          onClick={() => setEditing({ code: company.code, kind: 'offer', lead: lead.row })}
-                        >
-                          Προσφορά
-                        </Button>
-                        <Button
-                          variant="default"
-                          size="compact-sm"
-                          aria-label={`Επεξεργασία lead ${lead.year}`}
-                          onClick={() => setEditing({ code: company.code, kind: 'lead', lead: lead.row })}
-                        >
-                          Επεξεργασία
-                        </Button>
-                        <Button
-                          variant="default"
-                          size="compact-sm"
-                          aria-label={`Διαγραφή lead ${lead.year}`}
-                          onClick={() =>
-                            setEditing({
-                              code: company.code,
-                              kind: 'remove',
-                              item: { table: 'leads', id: lead.id, label: company.name, year: lead.year },
-                            })
-                          }
-                        >
-                          Διαγραφή
-                        </Button>
+                        {!readOnly && (
+                          <>
+                            <Button
+                              ml="auto"
+                              variant="default"
+                              size="compact-sm"
+                              onClick={() => setEditing({ code: company.code, kind: 'action', year: lead.year })}
+                            >
+                              + Ενέργεια
+                            </Button>
+                            <Button
+                              variant="default"
+                              size="compact-xs"
+                              aria-label={`Προσφορά lead ${lead.year}`}
+                              onClick={() => setEditing({ code: company.code, kind: 'offer', lead: lead.row })}
+                            >
+                              Προσφορά
+                            </Button>
+                            <Button
+                              variant="default"
+                              size="compact-sm"
+                              aria-label={`Επεξεργασία lead ${lead.year}`}
+                              onClick={() => setEditing({ code: company.code, kind: 'lead', lead: lead.row })}
+                            >
+                              Επεξεργασία
+                            </Button>
+                            <Button
+                              variant="default"
+                              size="compact-sm"
+                              aria-label={`Διαγραφή lead ${lead.year}`}
+                              onClick={() =>
+                                setEditing({
+                                  code: company.code,
+                                  kind: 'remove',
+                                  item: { table: 'leads', id: lead.id, label: company.name, year: lead.year },
+                                })
+                              }
+                            >
+                              Διαγραφή
+                            </Button>
+                          </>
+                        )}
                       </div>
                       <dl className={classes.grid}>
                         <Field label="Χειριστής">{lead.handler || '—'}</Field>
@@ -272,39 +281,43 @@ export function CompanyDrawer({
                     <ol className={classes.timeline}>
                       {actions.map((action) => (
                         <li key={action.id}>
-                          <Button
-                            className={classes.editAction}
-                            variant="default"
-                            size="compact-sm"
-                            aria-label={`Αλλαγή ενέργειας ${formatDay(action.day)} – ${action.type || 'Σχόλιο'} (${action.id})`}
-                            onClick={() => {
-                              const row = store.getSnapshot().data.actions.find((item) => item.id === action.id);
-                              if (row) setEditing({ code: company.code, kind: 'action', action: row });
-                            }}
-                          >
-                            Αλλαγή
-                          </Button>
-                          <Button
-                            className={classes.editAction}
-                            variant="default"
-                            size="compact-sm"
-                            aria-label={`Διαγραφή ενέργειας ${formatDay(action.day)} (${action.id})`}
-                            onClick={() =>
-                              setEditing({
-                                code: company.code,
-                                kind: 'remove',
-                                item: {
-                                  table: 'actions',
-                                  id: action.id,
-                                  label: [formatDay(action.day), action.type, action.description]
-                                    .filter(Boolean)
-                                    .join(' · '),
-                                },
-                              })
-                            }
-                          >
-                            Σβήσιμο
-                          </Button>
+                          {!readOnly && (
+                            <>
+                              <Button
+                                className={classes.editAction}
+                                variant="default"
+                                size="compact-sm"
+                                aria-label={`Αλλαγή ενέργειας ${formatDay(action.day)} – ${action.type || 'Σχόλιο'} (${action.id})`}
+                                onClick={() => {
+                                  const row = store.getSnapshot().data.actions.find((item) => item.id === action.id);
+                                  if (row) setEditing({ code: company.code, kind: 'action', action: row });
+                                }}
+                              >
+                                Αλλαγή
+                              </Button>
+                              <Button
+                                className={classes.editAction}
+                                variant="default"
+                                size="compact-sm"
+                                aria-label={`Διαγραφή ενέργειας ${formatDay(action.day)} (${action.id})`}
+                                onClick={() =>
+                                  setEditing({
+                                    code: company.code,
+                                    kind: 'remove',
+                                    item: {
+                                      table: 'actions',
+                                      id: action.id,
+                                      label: [formatDay(action.day), action.type, action.description]
+                                        .filter(Boolean)
+                                        .join(' · '),
+                                    },
+                                  })
+                                }
+                              >
+                                Σβήσιμο
+                              </Button>
+                            </>
+                          )}
                           <div className={classes.muted}>
                             {[formatDay(action.day), action.year, action.handler].filter(Boolean).join(' · ')}
                           </div>
@@ -384,10 +397,12 @@ export function CompanyDrawer({
 }
 
 function CompanyContacts({
+  readOnly,
   company,
   onEdit,
   onRemove,
 }: {
+  readOnly: boolean;
   company: Company;
   onEdit: (contact: ContactRow) => void;
   onRemove: (contact: ContactRow) => void;
@@ -405,23 +420,27 @@ function CompanyContacts({
                 Κύρια
               </Badge>
             )}
-            <Button
-              ml="auto"
-              variant="default"
-              size="compact-sm"
-              aria-label={`Επεξεργασία επαφής ${contact.name}`}
-              onClick={() => onEdit(contact)}
-            >
-              Επεξεργασία
-            </Button>
-            <Button
-              variant="default"
-              size="compact-sm"
-              aria-label={`Αφαίρεση επαφής ${contact.name}`}
-              onClick={() => onRemove(contact)}
-            >
-              Αφαίρεση
-            </Button>
+            {!readOnly && (
+              <>
+                <Button
+                  ml="auto"
+                  variant="default"
+                  size="compact-sm"
+                  aria-label={`Επεξεργασία επαφής ${contact.name}`}
+                  onClick={() => onEdit(contact)}
+                >
+                  Επεξεργασία
+                </Button>
+                <Button
+                  variant="default"
+                  size="compact-sm"
+                  aria-label={`Αφαίρεση επαφής ${contact.name}`}
+                  onClick={() => onRemove(contact)}
+                >
+                  Αφαίρεση
+                </Button>
+              </>
+            )}
           </div>
           <dl className={classes.grid}>
             {contact.role && <Field label="Θέση">{contact.role}</Field>}
