@@ -4,6 +4,7 @@ import { useHash } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
 import { useInstallPrompt } from './components/useInstallPrompt';
 import { LoginPage } from './auth/LoginPage';
+import { useCrmAccess } from './auth/useCrmAccess';
 import { useSession } from './auth/useSession';
 import { AppLayout, type NavItem } from './components/AppLayout';
 import { flushPrefs, loadPrefs } from './data/prefs';
@@ -14,6 +15,7 @@ import { CompanyDrawer } from './components/CompanyDrawer';
 import { CreateCompanyItem, type CompanyItemRequest } from './components/CreateCompanyItem';
 import { ExcelImportDialog } from './components/ExcelImportDialog';
 import { OfferForm } from './components/OfferForm';
+import { ErrorView } from './components/StateViews';
 import { LeadForm } from './components/LeadForm';
 import { CompaniesPage } from './pages/CompaniesPage';
 import { FloorPlansPage } from './pages/FloorPlansPage';
@@ -47,8 +49,9 @@ export function App() {
   const [creatingItem, setCreatingItem] = useState<CompanyItemRequest | null>(null);
   const [selection, setSelection] = useState<{ code: number; uid: string } | null>(null);
   const [hash, setHash] = useHash();
-  const page = NAV.find((n) => `#${n.id}` === hash) ?? NAV[0];
   const uid = session?.user.id;
+  const [accessRevision, setAccessRevision] = useState(0);
+  const access = useCrmAccess(uid, accessRevision);
 
   // σύνδεση: ρυθμίσεις, δεδομένα, ζωντανή ενημέρωση
   useEffect(() => {
@@ -94,6 +97,31 @@ export function App() {
     setCreatingItem(null);
   }
 
+  if (access.state === 'error')
+    return (
+      <Center h="60vh">
+        <div>
+          <ErrorView
+            message="Δεν φορτώθηκαν τα δικαιώματα πρόσβασης."
+            onRetry={() => setAccessRevision((value) => value + 1)}
+          />
+          <Button variant="default" onClick={() => void logout()}>
+            Αποσύνδεση
+          </Button>
+        </div>
+      </Center>
+    );
+  if (access.state !== 'ready')
+    return (
+      <Center h="60vh">
+        <Loader aria-label="Έλεγχος δικαιωμάτων" />
+      </Center>
+    );
+
+  const readOnly = access.tabs !== null;
+  const items =
+    access.tabs === null ? NAV : NAV.filter((item) => item.id !== 'settings' && access.tabs?.includes(item.id));
+  const page = items.find((item) => `#${item.id}` === hash) ?? items[0];
   const selected = selection?.uid === session.user.id ? selection : null;
   const openCompany = (code: number) => setSelection({ code, uid: session.user.id });
 
@@ -101,32 +129,35 @@ export function App() {
     <AppLayout
       email={session.user.email ?? ''}
       live={live}
-      items={NAV}
-      current={page.id}
+      items={items}
+      current={page?.id}
+      readOnly={readOnly}
       onNavigate={(id) => setHash(`#${id}`)}
       onLogout={demo ? undefined : () => void logout()}
       onInstall={demo ? undefined : promptInstall}
       toolbar={
-        <>
-          <Button disabled={state !== 'ready'} onClick={() => setCreatingLead(true)}>
-            + Νέο lead
-          </Button>
-          <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'action' })}>
-            + Ενέργεια / σχόλιο
-          </Button>
-          <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'contact' })}>
-            + Επαφή
-          </Button>
-          <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'remove' })}>
-            Διαγραφή
-          </Button>
-          <Button variant="default" onClick={() => setDocumentTool('offer')}>
-            Οικονομική προσφορά
-          </Button>
-          <Button variant="default" disabled={state !== 'ready'} onClick={() => setDocumentTool('import')}>
-            Εισαγωγή από Excel
-          </Button>
-        </>
+        !readOnly && (
+          <>
+            <Button disabled={state !== 'ready'} onClick={() => setCreatingLead(true)}>
+              + Νέο lead
+            </Button>
+            <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'action' })}>
+              + Ενέργεια / σχόλιο
+            </Button>
+            <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'contact' })}>
+              + Επαφή
+            </Button>
+            <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'remove' })}>
+              Διαγραφή
+            </Button>
+            <Button variant="default" onClick={() => setDocumentTool('offer')}>
+              Οικονομική προσφορά
+            </Button>
+            <Button variant="default" disabled={state !== 'ready'} onClick={() => setDocumentTool('import')}>
+              Εισαγωγή από Excel
+            </Button>
+          </>
+        )
       }
     >
       {demo && (
@@ -134,10 +165,14 @@ export function App() {
           Οι εταιρείες και οι επαφές είναι φανταστικές. Οι αλλαγές στις εγγραφές χάνονται με την ανανέωση.
         </Alert>
       )}
-      {page.id === 'tracking' ? (
+      {!page ? (
+        <Alert>Δεν έχουν οριστεί διαθέσιμες καρτέλες για αυτόν τον λογαριασμό.</Alert>
+      ) : page.id === 'tracking' ? (
         <TrackingPage
           onOpenCompany={openCompany}
-          onQuickAction={(companyCode, year) => setCreatingItem({ kind: 'action', companyCode, year })}
+          onQuickAction={
+            readOnly ? undefined : (companyCode, year) => setCreatingItem({ kind: 'action', companyCode, year })
+          }
         />
       ) : page.id === 'companies' ? (
         <CompaniesPage onOpen={openCompany} />
@@ -146,7 +181,7 @@ export function App() {
       ) : page.id === 'summary' ? (
         <SummaryPage />
       ) : page.id === 'report' ? (
-        <ReportPage email={session.user.email ?? ''} />
+        <ReportPage email={session.user.email ?? ''} readOnly={readOnly} />
       ) : page.id === 'floor-plans' ? (
         demo ? (
           <DemoFloorPlans />
@@ -158,11 +193,11 @@ export function App() {
       ) : (
         <HelpPage />
       )}
-      {documentTool === 'offer' && (
+      {!readOnly && documentTool === 'offer' && (
         <OfferForm key={session.user.id} userId={session.user.id} seed={{}} onClose={() => setDocumentTool(null)} />
       )}
-      {documentTool === 'import' && <ExcelImportDialog onClose={() => setDocumentTool(null)} />}
-      {creatingLead && (
+      {!readOnly && documentTool === 'import' && <ExcelImportDialog onClose={() => setDocumentTool(null)} />}
+      {!readOnly && creatingLead && (
         <LeadForm
           onClose={() => setCreatingLead(false)}
           onSaved={(message, code) => {
@@ -172,7 +207,7 @@ export function App() {
           }}
         />
       )}
-      {creatingItem && (
+      {!readOnly && creatingItem && (
         <CreateCompanyItem
           request={creatingItem}
           onClose={() => setCreatingItem(null)}
@@ -184,6 +219,7 @@ export function App() {
       )}
       <CompanyDrawer
         userId={session.user.id}
+        readOnly={readOnly}
         opened={selected !== null}
         company={selected ? derived.companies.get(selected.code) : undefined}
         onClose={() => setSelection(null)}

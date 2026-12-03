@@ -946,6 +946,13 @@ const sb = window.supabase ? window.supabase.createClient(SUPA_URL, SUPA_KEY, { 
 if (sb) Core.init(sb);
 let channel = null, reloadT = 0;
 async function startApp(session) {
+  const { data: reader, error: accessError } = await sb.from("crm_readers").select("user_id").eq("user_id", session.user.id).maybeSingle();
+  if (accessError || reader) {
+    const message = accessError ? "Δεν φορτώθηκαν τα δικαιώματα πρόσβασης." : "Ο λογαριασμός μόνο ανάγνωσης χρησιμοποιεί την κύρια εφαρμογή.";
+    $("#app").innerHTML = `<div class="welcome"><p>${message}</p><a class="btn pri" href="../">Άνοιγμα κύριας εφαρμογής</a><button class="btn" id="legacyLogout">Αποσύνδεση</button></div>`;
+    $("#legacyLogout").onclick = () => sb.auth.signOut();
+    return;
+  }
   ui.email = session.user.email || "";
   try { await Core.load(); } catch (e) { toast(e.message, true); }
   await syncPrefs(session.user.id);

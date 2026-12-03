@@ -75,7 +75,7 @@ function printReport(year: number, from: number, to: number) {
   window.print();
 }
 
-export function ReportPage({ email }: { email: string }) {
+export function ReportPage({ email, readOnly }: { email: string; readOnly: boolean }) {
   const { state, error, data, derived } = useData();
   const [preferredYear] = usePref('year', 0);
   const [threshold] = usePref('red', 21);
@@ -195,7 +195,7 @@ export function ReportPage({ email }: { email: string }) {
           </Button>
           <Button onClick={() => printReport(year, range.from, range.to)}>Αποθήκευση PDF / Εκτύπωση</Button>
           <ReportShare report={reportElement} title={reportTitle} />
-          {!demo && <ReportEmail report={reportElement} title={reportTitle} />}
+          {!demo && !readOnly && <ReportEmail report={reportElement} title={reportTitle} />}
         </Group>
       </div>
       {customizing && (

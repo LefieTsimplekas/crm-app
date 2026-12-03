@@ -192,9 +192,14 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const auth = createClient(url, authKey);
+    const auth = createClient(url, authKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
     const { data: { user }, error: authError } = await auth.auth.getUser(token);
     if (authError || !user) return json({ error: "not_authenticated" }, 401);
+    const { data: canEdit, error: accessError } = await auth.rpc("crm_can_edit");
+    if (accessError) return json({ error: "access_unavailable" }, 503);
+    if (canEdit !== true) return json({ error: "read_only" }, 403);
 
     const replyTo = user.email;
     if (!user.email_confirmed_at || !replyTo || !emailAddress.test(replyTo) ||

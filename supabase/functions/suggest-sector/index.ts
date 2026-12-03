@@ -43,9 +43,14 @@ Deno.serve(async (req) => {
   try {
     // 1) μόνο συνδεδεμένοι χρήστες της εφαρμογής
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "");
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "", {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
     const { data: u, error: ue } = await sb.auth.getUser(token);
     if (ue || !u?.user) return json({ error: "not_authenticated" }, 401);
+    const { data: canEdit, error: accessError } = await sb.rpc("crm_can_edit");
+    if (accessError) return json({ error: "access_unavailable" }, 503);
+    if (canEdit !== true) return json({ error: "read_only" }, 403);
 
     const key = Deno.env.get("GROQ_API_KEY");
     if (!key) return json({ error: "missing_groq_key" }, 500);
