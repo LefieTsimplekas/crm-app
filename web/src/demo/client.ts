@@ -139,6 +139,7 @@ function runProcedure(name: string, args: Row) {
 
 function matches(row: Row, params: URLSearchParams) {
   return [...params].every(([key, value]) => {
+    if (value === 'is.null') return row[key] == null;
     if (!Object.hasOwn(row, key)) return !/^(eq|in|gte|lte)\./.test(value);
     if (value.startsWith('eq.')) return String(row[key]) === value.slice(3);
     return true;

@@ -2,6 +2,10 @@
 -- Η συνάρτηση γράφει όλες τις εγγραφές στην ίδια συναλλαγή, με τα δικαιώματα του χρήστη.
 begin;
 
+alter table public.leads
+  add column if not exists agreed_amount numeric(12, 2)
+  check (agreed_amount between 0 and 9999999999.99);
+
 create or replace function public.create_lead_bundle(
   p_company_code integer,
   p_company jsonb,
@@ -49,9 +53,10 @@ begin
     end if;
   end if;
 
-  insert into public.leads (company_code, year, source, handler, stage, sponsor, cancel_reason, hall, stand, sqm, notes, list_comments)
+  insert into public.leads (company_code, year, source, handler, stage, sponsor, cancel_reason, hall, stand, sqm, notes, list_comments, agreed_amount)
   values (company_record.code, lead_year, p_lead ->> 'source', p_lead ->> 'handler', p_lead ->> 'stage',
-    p_lead ->> 'sponsor', p_lead ->> 'cancel_reason', p_lead ->> 'hall', p_lead ->> 'stand', area, p_lead ->> 'notes', p_lead ->> 'list_comments')
+    p_lead ->> 'sponsor', p_lead ->> 'cancel_reason', p_lead ->> 'hall', p_lead ->> 'stand', area, p_lead ->> 'notes', p_lead ->> 'list_comments',
+    (p_lead ->> 'agreed_amount')::numeric)
   on conflict (company_code, year) do nothing
   returning * into lead_record;
   if not found then

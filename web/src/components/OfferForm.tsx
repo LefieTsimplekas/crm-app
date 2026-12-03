@@ -13,7 +13,11 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useRef, useState } from 'react';
+import { notifications } from '@mantine/notifications';
 import { loadOfferBankDetails } from '../data/offerBankDetails';
+import { store } from '../data/store';
+import { supabase } from '../data/supabase';
+import type { LeadRow } from '../domain/types';
 import {
   calculateOffer,
   defaultPayment,
@@ -77,7 +81,17 @@ async function printOffer(node: HTMLElement, title: string) {
   }
 }
 
-export function OfferForm({ userId, seed, onClose }: { userId: string; seed: OfferSeed; onClose: () => void }) {
+export function OfferForm({
+  userId,
+  seed,
+  lead,
+  onClose,
+}: {
+  userId: string;
+  seed: OfferSeed;
+  lead?: LeadRow;
+  onClose: () => void;
+}) {
   const [prefs, setPrefs] = useState(preferences);
   const [company, setCompany] = useState(seed.company ?? '');
   const [hall, setHall] = useState(seed.hall ?? '');
@@ -99,6 +113,9 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
     discount: manualDiscount ? discount : undefined,
     extraDiscount,
   });
+  const agreedAmount = lead?.agreed_amount ?? null;
+  const offerAmount = Number(totals.total.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 2 }));
+  const usableAmount = offerAmount > 0 && offerAmount <= 9999999999.99;
   const spaceDiscountRows = [
     { ...totals.spaceDiscounts.indoor, label: 'Έκπτωση στεγασμένου χώρου', english: 'Indoor space discount' },
     { ...totals.spaceDiscounts.outdoor, label: 'Έκπτωση υπαίθριου χώρου', english: 'Outdoor space discount' },
@@ -121,6 +138,36 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
         { ...totals.subsidy.additional, label: en ? 'Additional exhibition space' : 'Επιπλέον εκθεσιακός χώρος' },
       ].filter(({ sqm }) => sqm > 0)
     : [];
+
+  async function saveLeadAmount() {
+    if (!lead || busy || !usableAmount || agreedAmount === offerAmount) return;
+    setError('');
+    setBusy(true);
+    try {
+      const write = supabase
+        .from('leads')
+        .update({ agreed_amount: offerAmount })
+        .eq('id', lead.id)
+        .eq('company_code', lead.company_code);
+      const matching =
+        agreedAmount === null ? write.is('agreed_amount', null) : write.eq('agreed_amount', agreedAmount);
+      const { data, error } = await matching.select().maybeSingle<LeadRow>();
+      if (error) throw error;
+      if (!data) {
+        setError('Το lead ή το συμφωνημένο ποσό άλλαξε. Ανοίξτε ξανά την προσφορά πριν το ενημερώσετε.');
+        return;
+      }
+      store.apply('leads', 'upsert', { ...data });
+      notifications.show({
+        message: `Αποθηκεύτηκαν ${money(offerAmount)} χωρίς ΦΠΑ στο lead του ${lead.year}.`,
+        color: 'green',
+      });
+    } catch {
+      setError('Το ποσό δεν αποθηκεύτηκε στο lead. Δοκιμάστε ξανά.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function exportOffer(action: 'save' | 'print') {
     if (!documentRef.current || busy) return;
@@ -327,6 +374,22 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
             <span>Τελικό σύνολο</span>
             <strong>{money(totals.final)}</strong>
           </div>
+          {lead && (
+            <>
+              <div>
+                <span>Συμφωνημένο ποσό lead {lead.year} χωρίς ΦΠΑ</span>
+                <strong>{agreedAmount === null ? '—' : money(agreedAmount)}</strong>
+              </div>
+              <Button
+                type="button"
+                variant="default"
+                disabled={busy || !usableAmount || agreedAmount === offerAmount}
+                onClick={() => void saveLeadAmount()}
+              >
+                {agreedAmount === null ? 'Καταχώριση ποσού στο lead' : 'Ενημέρωση ποσού lead'}
+              </Button>
+            </>
+          )}
         </aside>
       </div>
       <Stack gap={4}>
