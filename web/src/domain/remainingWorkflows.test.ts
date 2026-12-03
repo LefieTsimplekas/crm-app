@@ -24,6 +24,43 @@ describe('εισαγωγή εταιρειών', () => {
 });
 
 describe('οικονομικές προσφορές', () => {
+  it('χρεώνει 16 τ.μ. με 66 € και τα υπόλοιπα με 91 € χωρίς εκπτώσεις στην επιδοτούμενη προσφορά', () => {
+    const offer = calculateOffer({
+      prices: { s1: 130, outdoor: 60, booth: 35, stage: 500 },
+      quantities: { s1: 100, outdoor: 40, booth: 50, stage: 1 },
+      subsidizedSqm: 50,
+      discount: 10,
+      extraDiscount: 5,
+      registration: 110,
+      vat: 24,
+    });
+    expect(offer.subsidy).toEqual({
+      initial: { sqm: 16, price: 66, total: 1056 },
+      additional: { sqm: 34, price: 91, total: 3094 },
+    });
+    expect(offer.discount).toBe(0);
+    expect(offer.extraDiscount).toBe(0);
+    expect(offer.total).toBe(6010);
+    expect(offer.final).toBeCloseTo(7452.4);
+  });
+
+  it.each([
+    [12, 792],
+    [16, 1056],
+    [16.5, 1101.5],
+  ])('υπολογίζει τη χρέωση στην επιδοτούμενη κλίμακα για %s τ.μ.', (subsidizedSqm, space) => {
+    const offer = calculateOffer({
+      prices: {},
+      quantities: {},
+      subsidizedSqm,
+      extraDiscount: 20,
+      registration: 110,
+      vat: 0,
+    });
+    expect(offer.space).toBe(space);
+    expect(offer.total).toBe(space + 110);
+  });
+
   it('αθροίζει τις στεγασμένες γραμμές και υπολογίζει χωριστή έκπτωση για τον υπαίθριο χώρο', () => {
     const offer = calculateOffer({
       prices: { s1: 130, s2: 140, outdoor: 60, booth: 35 },

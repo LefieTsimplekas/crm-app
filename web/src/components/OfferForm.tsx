@@ -14,7 +14,14 @@ import {
 } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { loadOfferBankDetails } from '../data/offerBankDetails';
-import { calculateOffer, defaultPayment, offerLines, type OfferLanguage, type OfferNumbers } from '../domain/offer';
+import {
+  calculateOffer,
+  defaultPayment,
+  offerLines,
+  subsidizedSpaceRates,
+  type OfferLanguage,
+  type OfferNumbers,
+} from '../domain/offer';
 import { CompanyFormDialog } from './CompanyFormDialog';
 import classes from './DocumentTools.module.css';
 import './offerDocument.css';
@@ -76,6 +83,8 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
   const [hall, setHall] = useState(seed.hall ?? '');
   const [stand, setStand] = useState(seed.stand ?? '');
   const [quantities, setQuantities] = useState<OfferNumbers['quantities']>({ s1: seed.sqm ?? '' });
+  const [subsidized, setSubsidized] = useState(false);
+  const [subsidizedSqm, setSubsidizedSqm] = useState<number | string>(seed.sqm ?? '');
   const [manualDiscount, setManualDiscount] = useState(false);
   const [discount, setDiscount] = useState<number | string>(0);
   const [extraDiscount, setExtraDiscount] = useState<number | string>(0);
@@ -86,6 +95,7 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
   const totals = calculateOffer({
     ...prefs,
     quantities,
+    subsidizedSqm: subsidized ? subsidizedSqm : undefined,
     discount: manualDiscount ? discount : undefined,
     extraDiscount,
   });
@@ -96,7 +106,21 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
   const en = prefs.language === 'en';
   const lang = en ? 'en-GB' : 'el-GR';
   const money = (value: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR' }).format(value);
-  const title = (en ? 'FINANCIAL OFFER' : 'ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ') + (demo ? ' · DEMO' : '');
+  const offerTitle = subsidized
+    ? en
+      ? 'SUBSIDISED FINANCIAL OFFER'
+      : 'ΕΠΙΔΟΤΟΥΜΕΝΗ ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ'
+    : en
+      ? 'FINANCIAL OFFER'
+      : 'ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ';
+  const title = offerTitle + (demo ? ' · DEMO' : '');
+  const editableLines = subsidized ? offerLines.filter(([key]) => key === 'booth') : offerLines;
+  const subsidyRows = totals.subsidy
+    ? [
+        { ...totals.subsidy.initial, label: en ? 'Subsidised exhibition space' : 'Επιδοτούμενος εκθεσιακός χώρος' },
+        { ...totals.subsidy.additional, label: en ? 'Additional exhibition space' : 'Επιπλέον εκθεσιακός χώρος' },
+      ].filter(({ sqm }) => sqm > 0)
+    : [];
 
   async function exportOffer(action: 'save' | 'print') {
     if (!documentRef.current || busy) return;
@@ -169,6 +193,20 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
             <TextInput label="Hall" value={hall} onChange={(event) => setHall(event.currentTarget.value)} />
             <TextInput label="Stand" value={stand} onChange={(event) => setStand(event.currentTarget.value)} />
           </SimpleGrid>
+          <Switch
+            label="Επιδοτούμενη προσφορά"
+            checked={subsidized}
+            onChange={(event) => setSubsidized(event.currentTarget.checked)}
+          />
+          {subsidized && (
+            <NumberInput
+              label="Συνολική επιφάνεια χώρου (τ.μ.)"
+              description={`Τα πρώτα ${subsidizedSpaceRates.limit} τ.μ. με ${money(subsidizedSpaceRates.initial)}/τ.μ. και τα υπόλοιπα με ${money(subsidizedSpaceRates.additional)}/τ.μ.`}
+              min={0}
+              value={subsidizedSqm}
+              onChange={setSubsidizedSqm}
+            />
+          )}
           <Table.ScrollContainer minWidth={460}>
             <Table className={classes.offerTable}>
               <Table.Thead>
@@ -179,7 +217,7 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {offerLines.map(([key, , unit, label, english]) => (
+                {editableLines.map(([key, , unit, label, english]) => (
                   <Table.Tr key={key}>
                     <Table.Td>{en ? english : label}</Table.Td>
                     <Table.Td>
@@ -205,23 +243,27 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
-          <Switch
-            label="Χειροκίνητη έκπτωση χώρου"
-            description="Η αυτόματη έκπτωση υπολογίζεται χωριστά για το σύνολο των στεγασμένων και των υπαίθριων τ.μ."
-            checked={manualDiscount}
-            onChange={(event) => setManualDiscount(event.currentTarget.checked)}
-          />
+          {!subsidized && (
+            <Switch
+              label="Χειροκίνητη έκπτωση χώρου"
+              description="Η αυτόματη έκπτωση υπολογίζεται χωριστά για το σύνολο των στεγασμένων και των υπαίθριων τ.μ."
+              checked={manualDiscount}
+              onChange={(event) => setManualDiscount(event.currentTarget.checked)}
+            />
+          )}
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-            {manualDiscount && (
+            {!subsidized && manualDiscount && (
               <NumberInput label="Έκπτωση χώρου (%)" min={0} max={100} value={discount} onChange={setDiscount} />
             )}
-            <NumberInput
-              label="Επιπλέον έκπτωση (%)"
-              min={0}
-              max={100}
-              value={extraDiscount}
-              onChange={setExtraDiscount}
-            />
+            {!subsidized && (
+              <NumberInput
+                label="Επιπλέον έκπτωση (%)"
+                min={0}
+                max={100}
+                value={extraDiscount}
+                onChange={setExtraDiscount}
+              />
+            )}
             <NumberInput
               label="Τέλος εγγραφής (€)"
               min={0}
@@ -324,6 +366,14 @@ export function OfferForm({ userId, seed, onClose }: { userId: string; seed: Off
               </tr>
             </thead>
             <tbody>
+              {subsidyRows.map(({ label, sqm, price, total }) => (
+                <tr key={label}>
+                  <td>
+                    {label} · {sqm} m² × {money(price)}/m²
+                  </td>
+                  <td>{money(total)}</td>
+                </tr>
+              ))}
               {offerLines
                 .filter(([key]) => totals.lines[key] > 0)
                 .map(([key, , unit, label, english]) => (
