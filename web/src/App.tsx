@@ -193,7 +193,7 @@ export function App() {
           <FloorPlansPage key={session.user.id} />
         )
       ) : page.id === 'team-files' ? (
-        <TeamFilesPage key={session.user.id} />
+        <TeamFilesPage key={session.user.id} readOnly={readOnly} />
       ) : page.id === 'settings' ? (
         <SettingsPage userId={session.user.id} />
       ) : (

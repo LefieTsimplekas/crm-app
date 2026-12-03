@@ -1,5 +1,6 @@
-import { Anchor, Group, Paper, Stack, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Paper, Stack, TextInput, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
+import { CompanyFormDialog } from '../components/CompanyFormDialog';
 import { Empty, ErrorView, Loading } from '../components/StateViews';
 import { supabase } from '../data/supabase';
 
@@ -17,9 +18,16 @@ function isSecureLink(value: string) {
   }
 }
 
-export function TeamFilesPage() {
+export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
   const [state, setState] = useState<FilesState>(demo ? { status: 'ready', files: [] } : { status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const canAdd = !readOnly && !demo;
+
+  function reload() {
+    setState({ status: 'loading' });
+    setAttempt((previous) => previous + 1);
+  }
 
   useEffect(() => {
     if (demo) return;
@@ -41,17 +49,14 @@ export function TeamFilesPage() {
 
   return (
     <Stack gap="sm">
-      <Title order={2}>Αρχεία ομάδας</Title>
+      <Group justify="space-between">
+        <Title order={2}>Αρχεία ομάδας</Title>
+        {canAdd && state.status === 'ready' && <Button onClick={() => setAdding(true)}>Προσθήκη συνδέσμου</Button>}
+      </Group>
       {state.status === 'loading' ? (
         <Loading label="Φόρτωση αρχείων ομάδας…" />
       ) : state.status !== 'ready' ? (
-        <ErrorView
-          message="Δεν φορτώθηκαν οι σύνδεσμοι των αρχείων."
-          onRetry={() => {
-            setState({ status: 'loading' });
-            setAttempt((previous) => previous + 1);
-          }}
-        />
+        <ErrorView message="Δεν φορτώθηκαν οι σύνδεσμοι των αρχείων." onRetry={reload} />
       ) : state.files.length ? (
         <Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: 'none' }}>
           {state.files.map(({ title, url }) => (
@@ -68,6 +73,81 @@ export function TeamFilesPage() {
       ) : (
         <Empty title="Δεν έχουν προστεθεί αρχεία ομάδας." />
       )}
+      {canAdd && adding && (
+        <AddTeamFile
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false);
+            reload();
+          }}
+        />
+      )}
     </Stack>
+  );
+}
+
+function AddTeamFile({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
+  const [title, setTitle] = useState('');
+  const [url, setUrl] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save() {
+    if (pending) return;
+    if (!title.trim() || !isSecureLink(url.trim())) {
+      setError('Συμπλήρωσε τίτλο και έγκυρο σύνδεσμο HTTPS.');
+      return;
+    }
+    setPending(true);
+    setError('');
+    try {
+      const file = { title: title.trim(), url: new URL(url.trim()).href };
+      const { error: saveError } = await supabase.from('team_files').insert(file);
+      if (saveError?.code === '23505') {
+        setError('Υπάρχει ήδη αρχείο με αυτόν τον τίτλο. Διάλεξε διαφορετικό τίτλο.');
+        return;
+      }
+      if (saveError) throw saveError;
+      onAdded();
+    } catch {
+      setError('Ο σύνδεσμος δεν αποθηκεύτηκε. Δοκίμασε ξανά.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <CompanyFormDialog
+      title="Προσθήκη συνδέσμου"
+      submitLabel="Αποθήκευση"
+      pending={pending}
+      onClose={onClose}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <TextInput
+        label="Τίτλος"
+        required
+        data-autofocus
+        maxLength={150}
+        value={title}
+        onChange={(event) => setTitle(event.currentTarget.value)}
+      />
+      <TextInput
+        label="Σύνδεσμος"
+        type="url"
+        required
+        maxLength={4000}
+        value={url}
+        onChange={(event) => setUrl(event.currentTarget.value)}
+      />
+      {error && (
+        <Alert color="red" role="alert">
+          {error}
+        </Alert>
+      )}
+    </CompanyFormDialog>
   );
 }
