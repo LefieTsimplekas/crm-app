@@ -9,6 +9,12 @@ export const offerLines = [
   ['stage', 500, 'τεμ.', 'Μισάωρη εκδήλωση στο Open Stage', 'Half-hour event on the Open Stage'],
 ] as const;
 
+export const subsidizedSpaceRates = {
+  limit: 16,
+  initial: 66,
+  additional: 91,
+} as const;
+
 type Line = (typeof offerLines)[number][0];
 export type OfferLanguage = 'el' | 'en';
 type Amount = number | string;
@@ -16,6 +22,7 @@ export type OfferNumbers = {
   prices: Partial<Record<Line, Amount>>;
   quantities: Partial<Record<Line, Amount>>;
   discount?: Amount;
+  subsidizedSqm?: Amount;
   extraDiscount: Amount;
   registration: Amount;
   vat: Amount;
@@ -39,25 +46,39 @@ function spaceDiscountRate(sqm: number) {
 }
 
 export function calculateOffer(offer: OfferNumbers) {
+  const subsidized = offer.subsidizedSqm !== undefined;
+  const sqm = amount(offer.subsidizedSqm);
+  const { limit, initial, additional } = subsidizedSpaceRates;
+  const initialSqm = Math.min(sqm, limit);
+  const additionalSqm = Math.max(0, sqm - limit);
+  const subsidy = subsidized
+    ? {
+        initial: { sqm: initialSqm, price: initial, total: initialSqm * initial },
+        additional: { sqm: additionalSqm, price: additional, total: additionalSqm * additional },
+      }
+    : null;
   const lines = Object.fromEntries(
-    offerLines.map(([key]) => [key, amount(offer.prices[key]) * amount(offer.quantities[key])]),
+    offerLines.map(([key]) => [
+      key,
+      subsidized && key !== 'booth' ? 0 : amount(offer.prices[key]) * amount(offer.quantities[key]),
+    ]),
   ) as Record<Line, number>;
   const indoorKeys = ['s1', 's2', 's3', 's4'] as const;
   const indoorSpace = indoorKeys.reduce((sum, key) => sum + lines[key], 0);
   const indoorSqm = indoorKeys.reduce((sum, key) => sum + amount(offer.quantities[key]), 0);
   const outdoorSqm = amount(offer.quantities.outdoor);
-  const space = indoorSpace + lines.outdoor;
+  const space = subsidy ? subsidy.initial.total + subsidy.additional.total : indoorSpace + lines.outdoor;
   const manualRate = offer.discount === undefined ? undefined : Math.min(100, amount(offer.discount));
-  const indoorRate = manualRate ?? spaceDiscountRate(indoorSqm);
-  const outdoorRate = manualRate ?? spaceDiscountRate(outdoorSqm);
+  const indoorRate = subsidized ? 0 : (manualRate ?? spaceDiscountRate(indoorSqm));
+  const outdoorRate = subsidized ? 0 : (manualRate ?? spaceDiscountRate(outdoorSqm));
   const spaceDiscounts = {
     indoor: { rate: indoorRate, value: (indoorSpace * indoorRate) / 100 },
     outdoor: { rate: outdoorRate, value: (lines.outdoor * outdoorRate) / 100 },
   };
   const discount = spaceDiscounts.indoor.value + spaceDiscounts.outdoor.value;
-  const extraDiscount = ((space - discount) * Math.min(100, amount(offer.extraDiscount))) / 100;
+  const extraDiscount = subsidized ? 0 : ((space - discount) * Math.min(100, amount(offer.extraDiscount))) / 100;
   const net = space - discount - extraDiscount + lines.mini + lines.booth + lines.stage + amount(offer.registration);
-  const total = net > 100 ? net : 0; // ίδιος κανόνας με το πρότυπο Excel
+  const total = subsidized || net > 100 ? net : 0; // ίδιος κανόνας με το πρότυπο Excel
   const vat = (total * amount(offer.vat)) / 100;
-  return { lines, space, spaceDiscounts, discount, extraDiscount, total, vat, final: total + vat };
+  return { lines, space, subsidy, spaceDiscounts, discount, extraDiscount, total, vat, final: total + vat };
 }
