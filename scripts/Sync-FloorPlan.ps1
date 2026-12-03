@@ -2,6 +2,7 @@
 [CmdletBinding(DefaultParameterSetName = 'Single')]
 param(
     [Parameter(Mandatory, ParameterSetName = 'Single')] [string] $SourcePdf,
+    [Parameter(Mandatory, ParameterSetName = 'Workbook')] [string] $SourceWorkbook,
     [Parameter(Mandatory, ParameterSetName = 'Folder')] [string] $SourceFolder,
     [Parameter(Mandatory)] [ValidatePattern('^[a-z0-9]+$')] [string] $ProjectRef,
     [Parameter(Mandatory)] [string] $KeyFile,
@@ -24,10 +25,13 @@ $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
 try {
     $headers = @{ 'X-Floor-Plan-Sync-Key' = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
 
-    function Sync-File([string] $Path, [string] $Id, [bool] $NeedsInitialUpload) {
+    function Sync-File([string] $Path, [string] $Id, [bool] $NeedsInitialUpload, [switch] $Workbook) {
         $file = Get-Item -LiteralPath $Path
-        if ($file.PSIsContainer -or $file.Extension -ine '.pdf') { throw 'The source must be a PDF file.' }
-        if ($file.Length -lt 5 -or $file.Length -gt 12MB) { throw 'The PDF must be between 5 bytes and 12 MiB.' }
+        $extension = if ($Workbook) { '.xlsx' } else { '.pdf' }
+        $maxBytes = if ($Workbook) { 6MB } else { 12MB }
+        $contentType = if ($Workbook) { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } else { 'application/pdf' }
+        if ($file.PSIsContainer -or $file.Extension -ine $extension) { throw "The source must be a $extension file." }
+        if ($file.Length -lt 5 -or $file.Length -gt $maxBytes) { throw "The file must be between 5 and $maxBytes bytes." }
 
         $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
         $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -39,7 +43,10 @@ try {
 
         $stateFile = "$KeyFile.$ProjectRef.sha256"
         $requestHeaders = $headers.Clone()
-        if ($Id) {
+        if ($Workbook) {
+            $stateFile = "$KeyFile.$ProjectRef.interest-forms.sha256"
+            $requestHeaders['X-Team-Workbook'] = 'interest-forms.xlsx'
+        } elseif ($Id) {
             $stateFile = "$KeyFile.$ProjectRef.$Id.sha256"
             $requestHeaders['X-Floor-Plan-Id'] = $Id
         }
@@ -47,13 +54,18 @@ try {
             (Get-Content -Raw -LiteralPath $stateFile).Trim() -eq $hash) { return }
 
         try {
-            $response = Invoke-WebRequest -Uri $endpoint -Method Post -Headers $requestHeaders -ContentType 'application/pdf' -Body $bytes -MaximumRedirection 0 -TimeoutSec 90 -UseBasicParsing
+            $response = Invoke-WebRequest -Uri $endpoint -Method Post -Headers $requestHeaders -ContentType $contentType -Body $bytes -MaximumRedirection 0 -TimeoutSec 90 -UseBasicParsing
         } catch {
             throw 'Upload failed. Check the function logs and the project reference and sync key.'
         }
         if ($response.StatusCode -ne 204) { throw 'Upload was not confirmed.' }
         Set-Content -LiteralPath $stateFile -Value $hash -Encoding ASCII
         Write-Output "Synced: $($file.Name)"
+    }
+
+    if ($PSCmdlet.ParameterSetName -eq 'Workbook') {
+        Sync-File $SourceWorkbook '' $false -Workbook
+        return
     }
 
     if ($PSCmdlet.ParameterSetName -eq 'Single') {
