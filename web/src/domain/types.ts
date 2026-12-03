@@ -22,6 +22,7 @@ export interface LeadRow {
   hall: string | null;
   stand: string | null;
   sqm: number | string | null;
+  agreed_amount?: number | null;
   notes: string | null;
   list_comments: string | null;
   created_at?: string;

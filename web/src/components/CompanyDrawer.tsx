@@ -15,6 +15,8 @@ import { OfferForm } from './OfferForm';
 import { LeadForm } from './LeadForm';
 import { RemoveCompanyItemDialog, type CompanyItemToRemove } from './RemoveCompanyItemDialog';
 
+const euros = new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' });
+
 type Editor =
   | { code: number; kind: 'contact'; contact?: ContactRow }
   | { code: number; kind: 'action'; action?: ActionRow; year?: number }
@@ -47,6 +49,8 @@ export function CompanyDrawer({
 }) {
   const [editing, setEditing] = useState<Editor | null>(null);
   const activeEditor = !readOnly && opened && company && editing?.code === company.code ? editing : null;
+  const offerLead =
+    activeEditor?.kind === 'offer' ? company?.leads.find((item) => item.id === activeEditor.lead.id)?.row : undefined;
   const link = company?.row.files_link;
   const leads = [...(company?.leads ?? [])].sort((a, b) => b.year - a.year);
   const actions = [...(company?.actions ?? [])].sort((a, b) => b.day - a.day || b.id - a.id);
@@ -258,6 +262,9 @@ export function CompanyDrawer({
                           {[lead.row.hall, lead.row.stand].filter(Boolean).join(' · ') || '—'}
                         </Field>
                         <Field label="Τ.μ.">{lead.row.sqm === '' ? '—' : lead.row.sqm}</Field>
+                        <Field label="Συμφωνημένο ποσό (χωρίς ΦΠΑ)">
+                          {lead.row.agreed_amount == null ? '—' : euros.format(lead.row.agreed_amount)}
+                        </Field>
                         <Field label="Τελευταία επαφή">{formatDay(lead.lastDay) || 'καμία'}</Field>
                         <Field label="Εκθέτης προηγ. χρονιάς">{lead.prevExhibitor ? 'Ναι' : 'Όχι'}</Field>
                         {lead.row.cancel_reason && <Field label="Λόγος ακύρωσης">{lead.row.cancel_reason}</Field>}
@@ -369,9 +376,10 @@ export function CompanyDrawer({
           onSaved={saved}
         />
       )}
-      {company && activeEditor?.kind === 'offer' && (
+      {company && activeEditor?.kind === 'offer' && offerLead && (
         <OfferForm
           userId={userId}
+          lead={offerLead}
           seed={{
             company: company.name,
             hall: activeEditor.lead.hall ?? '',

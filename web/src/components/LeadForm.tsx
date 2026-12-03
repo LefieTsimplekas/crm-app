@@ -63,6 +63,12 @@ export function LeadForm({
     const year = lead?.year ?? Number(field('year'));
     const sqm = field('sqm');
     const area = sqm === null ? null : Number(sqm);
+    const amountText = field('agreed_amount');
+    const agreedAmount = amountText === null ? null : Number(amountText);
+    if (agreedAmount !== null && (!Number.isFinite(agreedAmount) || agreedAmount < 0 || agreedAmount > 9999999999.99)) {
+      setError('Συμπληρώστε έγκυρο συμφωνημένο ποσό σε ευρώ.');
+      return;
+    }
     if (!lead && !years.includes(year)) {
       setError('Επιλέξτε διαθέσιμη χρονιά για την εταιρεία.');
       return;
@@ -79,6 +85,7 @@ export function LeadForm({
       hall: field('hall'),
       stand: field('stand'),
       sqm: area,
+      agreed_amount: agreedAmount,
       handler: handlers.join(', ') || null,
       notes: field('notes'),
       list_comments: field('list_comments'),
@@ -139,6 +146,7 @@ export function LeadForm({
         Object.fromEntries(
           Object.entries(fields).filter(([key, value]) => {
             const original = lead[key as keyof typeof fields];
+            if (key === 'agreed_amount') return value !== (lead.agreed_amount ?? null);
             return key === 'sqm'
               ? value !== (original === null || original === '' ? null : Number(original))
               : value !== (String(original ?? '').trim() || null);
@@ -155,13 +163,24 @@ export function LeadForm({
             .eq('id', lead.id)
             .eq('company_code', company.code)
         : supabase.from('leads').insert({ company_code: company.code, year, ...fields });
-      const { data, error } = await write.select().maybeSingle<LeadRow>();
+      const matching =
+        changed && Object.hasOwn(changed, 'agreed_amount')
+          ? lead?.agreed_amount == null
+            ? write.is('agreed_amount', null)
+            : write.eq('agreed_amount', lead.agreed_amount)
+          : write;
+      const { data, error } = await matching.select().maybeSingle<LeadRow>();
       if (error?.code === '23505' && !lead) {
         setError(`Υπάρχει ήδη lead για την εταιρεία το ${year}.`);
         return;
       }
       if (error || !data) {
-        setError(error?.message ?? 'Το lead δεν είναι πλέον διαθέσιμο.');
+        setError(
+          error?.message ??
+            (changed && Object.hasOwn(changed, 'agreed_amount')
+              ? 'Το lead ή το συμφωνημένο ποσό άλλαξε. Ανοίξτε ξανά το lead για να δείτε την τρέχουσα τιμή.'
+              : 'Το lead δεν είναι πλέον διαθέσιμο.'),
+        );
         return;
       }
       store.apply('leads', 'upsert', { ...data });
@@ -264,6 +283,16 @@ export function LeadForm({
           min={0}
           step="any"
           defaultValue={lead?.sqm ?? ''}
+          disabled={pending}
+        />
+        <TextInput
+          label="Συμφωνημένο ποσό (€ χωρίς ΦΠΑ)"
+          name="agreed_amount"
+          type="number"
+          min={0}
+          max={9999999999.99}
+          step={0.01}
+          defaultValue={lead?.agreed_amount ?? ''}
           disabled={pending}
         />
       </SimpleGrid>
