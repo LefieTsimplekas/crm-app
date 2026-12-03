@@ -25,6 +25,7 @@ import { ReportPage } from './pages/ReportPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SummaryPage } from './pages/SummaryPage';
 import { DemoFloorPlans } from './demo/FloorPlans';
+import { TeamFilesPage } from './pages/TeamFilesPage';
 import { TrackingPage } from './pages/TrackingPage';
 
 const demo = import.meta.env.MODE === 'demo';
@@ -36,6 +37,7 @@ const NAV: NavItem[] = [
   { id: 'summary', label: 'Σύνοψη' },
   { id: 'report', label: 'Αναφορά' },
   { id: 'floor-plans', label: 'Κατόψεις' },
+  { id: 'team-files', label: 'Αρχεία ομάδας' },
   { id: 'settings', label: 'Ρυθμίσεις' },
   { id: 'help', label: 'Οδηγίες' },
 ];
@@ -120,7 +122,9 @@ export function App() {
 
   const readOnly = access.tabs !== null;
   const items =
-    access.tabs === null ? NAV : NAV.filter((item) => item.id !== 'settings' && access.tabs?.includes(item.id));
+    access.tabs === null
+      ? NAV
+      : NAV.filter((item) => item.id === 'team-files' || (item.id !== 'settings' && access.tabs?.includes(item.id)));
   const page = items.find((item) => `#${item.id}` === hash) ?? items[0];
   const selected = selection?.uid === session.user.id ? selection : null;
   const openCompany = (code: number) => setSelection({ code, uid: session.user.id });
@@ -188,6 +192,8 @@ export function App() {
         ) : (
           <FloorPlansPage key={session.user.id} />
         )
+      ) : page.id === 'team-files' ? (
+        <TeamFilesPage key={session.user.id} />
       ) : page.id === 'settings' ? (
         <SettingsPage userId={session.user.id} />
       ) : (
