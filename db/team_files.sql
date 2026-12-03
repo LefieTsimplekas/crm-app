@@ -7,7 +7,7 @@ create table if not exists public.team_files (
 
 alter table public.team_files enable row level security;
 revoke all on public.team_files from public, anon, authenticated;
-grant select, insert on public.team_files to authenticated;
+grant select, insert (title, url) on public.team_files to authenticated;
 
 drop policy if exists team_files_read on public.team_files;
 create policy team_files_read on public.team_files for select to authenticated using (true);

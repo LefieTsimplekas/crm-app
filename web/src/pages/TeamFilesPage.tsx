@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { CompanyFormDialog } from '../components/CompanyFormDialog';
 import { Empty, ErrorView, Loading } from '../components/StateViews';
 import { supabase } from '../data/supabase';
+import { TeamWorkbookPreview } from './TeamWorkbookPreview';
 
-type TeamFile = { title: string; url: string };
+type TeamFile = { title: string; url: string; preview_object?: string | null };
 type FilesState = { status: 'loading' | 'error' } | { status: 'ready'; files: TeamFile[] };
 
 const demo = import.meta.env.MODE === 'demo';
@@ -22,6 +23,7 @@ export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
   const [state, setState] = useState<FilesState>(demo ? { status: 'ready', files: [] } : { status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [preview, setPreview] = useState<{ title: string; object: string }>();
   const canAdd = !readOnly && !demo;
 
   function reload() {
@@ -34,7 +36,7 @@ export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
     let active = true;
     async function load() {
       try {
-        const { data, error } = await supabase.from('team_files').select('title, url').order('title');
+        const { data, error } = await supabase.from('team_files').select('*').order('title');
         if (error) throw error;
         if (active) setState({ status: 'ready', files: (data ?? []).filter(({ url }) => isSecureLink(url)) });
       } catch {
@@ -59,13 +61,24 @@ export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
         <ErrorView message="Δεν φορτώθηκαν οι σύνδεσμοι των αρχείων." onRetry={reload} />
       ) : state.files.length ? (
         <Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: 'none' }}>
-          {state.files.map(({ title, url }) => (
+          {state.files.map(({ title, url, preview_object }) => (
             <Paper key={title} component="li" withBorder p="sm">
               <Group justify="space-between">
                 <strong>{title}</strong>
-                <Anchor href={url} target="_blank" rel="noopener noreferrer" aria-label={`Άνοιγμα: ${title}`}>
-                  Άνοιγμα
-                </Anchor>
+                <Group gap="sm">
+                  {!!preview_object && (
+                    <Button
+                      variant="default"
+                      size="compact-sm"
+                      onClick={() => setPreview({ title, object: preview_object })}
+                    >
+                      Προεπισκόπηση
+                    </Button>
+                  )}
+                  <Anchor href={url} target="_blank" rel="noopener noreferrer" aria-label={`Άνοιγμα: ${title}`}>
+                    Άνοιγμα
+                  </Anchor>
+                </Group>
               </Group>
             </Paper>
           ))}
@@ -73,6 +86,7 @@ export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
       ) : (
         <Empty title="Δεν έχουν προστεθεί αρχεία ομάδας." />
       )}
+      {preview && <TeamWorkbookPreview {...preview} onClose={() => setPreview(undefined)} />}
       {canAdd && adding && (
         <AddTeamFile
           onClose={() => setAdding(false)}

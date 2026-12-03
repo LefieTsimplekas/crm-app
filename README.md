@@ -112,3 +112,5 @@ on conflict (title) do update set url = excluded.url;
 ```
 
 Όλοι οι συνδεδεμένοι χρήστες βλέπουν τους συνδέσμους στην κύρια εφαρμογή, μαζί με τους λογαριασμούς μόνο ανάγνωσης. Το OneDrive ή το SharePoint ελέγχει την πρόσβαση στο αρχείο.
+
+- [Προεπισκόπηση Excel από τον συγχρονισμένο φάκελο OneDrive](docs/team-workbook-preview.md)
