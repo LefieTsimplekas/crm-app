@@ -49,7 +49,7 @@ describe('υπολογισμοί (όπως οι τύποι του Excel)', () =>
 
 describe('Παρακολούθηση', () => {
   const d = derive(fixture());
-  const f = { year: 2027, handler: ALL, showClosed: false, stage: '', query: '' };
+  const f = { year: 2027, handlers: ALL, status: 'open', stage: '', query: '' } as const;
 
   it('χρώματα κατάστασης', () => {
     expect(signalOf(must(d.leads.find((l) => l.id === 12)), today, 7, 21)).toMatchObject({
@@ -63,14 +63,25 @@ describe('Παρακολούθηση', () => {
     expect(trackingRows(d.leads, f, today, 7, 21).map((r) => r.lead.id)).toEqual([12, 11]);
   });
   it('φίλτρο χειριστή: κοινός χειρισμός μετράει και στους δύο', () => {
-    expect(trackingRows(d.leads, { ...f, handler: 'Katerina Benaki' }, today, 7, 21).map((r) => r.lead.id)).toEqual([
+    expect(trackingRows(d.leads, { ...f, handlers: ['Katerina Benaki'] }, today, 7, 21).map((r) => r.lead.id)).toEqual([
       11,
     ]);
     expect(
-      trackingRows(d.leads, { ...f, year: 2026, handler: NO_HANDLER, showClosed: true }, today, 7, 21).map(
+      trackingRows(d.leads, { ...f, year: 2026, handlers: [NO_HANDLER], status: 'all' }, today, 7, 21).map(
         (r) => r.lead.id,
       ),
     ).toEqual([13]);
+  });
+  it('ξεχωρίζει τα κλειστά leads για πολλούς επιλεγμένους χειριστές και τα αναθέτει μία φορά', () => {
+    const handlers = ['Eleftherios Tsimplekas', 'Katerina Benaki'];
+    const ids = (status: 'closed' | 'all') =>
+      trackingRows(d.leads, { ...f, handlers, status }, today, 7, 21).map((row) => row.lead.id);
+    expect(ids('closed')).toEqual([]);
+    expect(ids('all')).toEqual([12, 11]);
+    expect(
+      trackingRows(d.leads, { ...f, year: 2026, status: 'closed' }, today, 7, 21).map((row) => row.lead.id),
+    ).toEqual([10, 13]);
+    expect(trackingRows(d.leads, { ...f, handlers: [] }, today, 7, 21)).toHaveLength(0);
   });
   it('αναζήτηση σε επαφή και σημειώσεις', () => {
     expect(trackingRows(d.leads, { ...f, query: 'ANNA' }, today, 7, 21)).toHaveLength(1);
