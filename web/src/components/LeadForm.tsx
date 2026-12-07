@@ -1,4 +1,15 @@
-import { Alert, MultiSelect, NativeSelect, Select, SimpleGrid, Textarea, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Checkbox,
+  Fieldset,
+  Group,
+  MultiSelect,
+  NativeSelect,
+  Select,
+  SimpleGrid,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { useState, type SubmitEvent } from 'react';
 import { usePref } from '../data/prefs';
 import { store } from '../data/store';
@@ -47,7 +58,13 @@ export function LeadForm({
   const [handlers, setHandlers] = useState(() => handlerParts(lead?.handler ?? (lead ? '' : me)));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const handlerOptions = [...new Set([...listValues(data.lists, 'Χειριστής').flatMap(handlerParts), ...handlers])];
+  const handlerOptions = [
+    ...new Set([
+      ...listValues(data.lists, 'Χειριστής').flatMap(handlerParts),
+      ...handlerParts(lead?.handler),
+      ...handlers,
+    ]),
+  ];
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -296,15 +313,31 @@ export function LeadForm({
           disabled={pending}
         />
       </SimpleGrid>
-      <MultiSelect
-        label="Χειριστής"
-        data={handlerOptions}
-        value={handlers}
-        onChange={setHandlers}
-        searchable
-        comboboxProps={{ withinPortal: false }}
-        disabled={pending}
-      />
+      {lead ? (
+        <Fieldset legend="Χειριστές" disabled={pending} miw={0}>
+          {handlerOptions.length ? (
+            <Checkbox.Group value={handlers} onChange={setHandlers}>
+              <Group gap="sm">
+                {handlerOptions.map((name) => (
+                  <Checkbox key={name} value={name} label={name} />
+                ))}
+              </Group>
+            </Checkbox.Group>
+          ) : (
+            'Δεν υπάρχουν διαθέσιμοι χειριστές.'
+          )}
+        </Fieldset>
+      ) : (
+        <MultiSelect
+          label="Χειριστής"
+          data={handlerOptions}
+          value={handlers}
+          onChange={setHandlers}
+          searchable
+          comboboxProps={{ withinPortal: false }}
+          disabled={pending}
+        />
+      )}
       <Textarea
         label="Σημειώσεις"
         name="notes"
