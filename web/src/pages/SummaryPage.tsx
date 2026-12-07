@@ -8,6 +8,7 @@ import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
 import { summarize, type SourceGrouping } from '../domain/summary';
+import { HallRevenue } from './HallRevenue';
 import classes from './ListViews.module.css';
 
 const metricLabels = {
@@ -31,7 +32,7 @@ const groups: { value: SourceGrouping; label: string }[] = [
   { value: 'channel', label: 'Κανάλι' },
 ];
 
-export function SummaryPage() {
+export function SummaryPage({ onOpenCompany }: { onOpenCompany: (code: number) => void }) {
   const { state, error, data, derived } = useData();
   const [trackingYear] = usePref('year', 0);
   const [selectedYear, setYear] = useState<number>();
@@ -104,6 +105,7 @@ export function SummaryPage() {
           </Paper>
         ))}
       </div>
+      <HallRevenue leads={derived.leads} year={year} onOpenCompany={onOpenCompany} />
       <div className={classes.sections}>
         <Stack gap="xs" miw={0}>
           <Title order={2} size="h4">

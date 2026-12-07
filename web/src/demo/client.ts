@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { hallKey, standKey } from '../domain/stands';
 import { createDemoData } from './data';
 
 type Row = Record<string, unknown>;
@@ -13,6 +14,7 @@ const tables: Tables = {
     values.map((value, position) => ({ list_name, position, value })),
   ),
   user_prefs: [],
+  stand_bookings: [],
 };
 const database = 'https://crm-demo.invalid';
 const createdAt = () => new Date().toISOString();
@@ -141,9 +143,34 @@ function matches(row: Row, params: URLSearchParams) {
   return [...params].every(([key, value]) => {
     if (value === 'is.null') return row[key] == null;
     if (!Object.hasOwn(row, key)) return !/^(eq|in|gte|lte)\./.test(value);
+    if (value.startsWith('neq.')) return String(row[key]) !== value.slice(4);
     if (value.startsWith('eq.')) return String(row[key]) === value.slice(3);
     return true;
   });
+}
+
+function demoBooking(row: Row, fields: Row) {
+  const values = { ...row, ...fields };
+  return {
+    ...values,
+    hall_key: hallKey(String(values.hall ?? '')),
+    stand_key: standKey(String(values.stand ?? '')),
+    version: Number(values.version ?? 0) + 1,
+  };
+}
+
+function demoBookingDuplicates(row: Row) {
+  return (
+    row.status !== 'released' &&
+    tables.stand_bookings.some(
+      (other) =>
+        other.status !== 'released' &&
+        other.id !== row.id &&
+        other.year === row.year &&
+        other.hall_key === row.hall_key &&
+        other.stand_key === row.stand_key,
+    )
+  );
 }
 
 // The SDK builds the same queries as the live UI. This transport never uses the network.
@@ -170,10 +197,17 @@ const localFetch: typeof fetch = async (input, init) => {
     ) {
       return fail('Υπάρχει ήδη lead για αυτή τη χρονιά.', '23505');
     }
-    rows = values.map((item) => insert(table, item));
+    const inserts = table === 'stand_bookings' ? values.map((item) => demoBooking({}, item)) : values;
+    if (table === 'stand_bookings' && inserts.some(demoBookingDuplicates))
+      return fail('Το stand είναι δεσμευμένο.', '23505');
+    rows = inserts.map((item) => insert(table, item));
   } else if (method === 'PATCH') {
     const changes = (await request.json()) as Row;
-    rows.forEach((row) => Object.assign(row, changes));
+    if (table === 'stand_bookings') {
+      const updated = rows.map((row) => demoBooking(row, changes));
+      if (updated.some(demoBookingDuplicates)) return fail('Το stand είναι δεσμευμένο.', '23505');
+      rows.forEach((row, index) => Object.assign(row, updated[index]));
+    } else rows.forEach((row) => Object.assign(row, changes));
   } else if (method === 'DELETE') {
     if (table === 'companies') rows.forEach((row) => deleteCompany(row.code));
     tables[table] = tables[table].filter((row) => !rows.includes(row));

@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { MatrixColumns, ReportPreferences } from '../domain/reportMetrics';
+import type { TrackingView } from '../domain/tracking';
 import { supabase } from './supabase';
 
 /**
@@ -12,6 +13,7 @@ export interface Prefs {
   widths?: Record<string, Record<string, number>>;
   year?: number;
   handler?: string;
+  trackingViews?: TrackingView[];
   me?: string;
   orange?: number;
   red?: number;

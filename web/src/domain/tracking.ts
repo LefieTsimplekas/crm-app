@@ -1,3 +1,5 @@
+import type { ColumnValues } from './columnFilters';
+import { hallKey } from './stands';
 import type { Lead } from './types';
 import { fold, handlerParts, norm } from './text';
 
@@ -16,7 +18,10 @@ export interface TrackingFilter {
   status: 'open' | 'closed' | 'all';
   stage: string;
   query: string;
+  hall?: string;
+  missingAmount?: boolean;
 }
+export type TrackingView = TrackingFilter & { name: string; columnValues: ColumnValues; columns: string[] };
 export const ALL = 'Όλοι';
 export const NO_HANDLER = 'Χωρίς χειριστή';
 
@@ -73,10 +78,12 @@ export function trackingRows(
   const q = fold(f.query);
   const rows = baseLeads(leads, f)
     .filter(
-      (l) =>
-        (f.status === 'all' || l.open === (f.status === 'open')) &&
-        (!f.stage || l.stage === f.stage) &&
-        (!q || searchText(l).includes(q)),
+      (lead) =>
+        (f.status === 'all' || lead.open === (f.status === 'open')) &&
+        (!f.stage || lead.stage === f.stage) &&
+        (!f.hall || hallKey(lead.row.hall ?? '') === f.hall) &&
+        (!f.missingAmount || lead.row.agreed_amount == null) &&
+        (!q || searchText(lead).includes(q)),
     )
     .map((lead) => ({ lead, ...signalOf(lead, today, orange, red) }));
   const rank = (r: TrackingRow) => (r.lead.open ? 1e6 + r.lead.lastDay : 5e6);

@@ -1,4 +1,4 @@
-import { Button, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
+import { Button, Checkbox, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
 import type { CSSProperties } from 'react';
 import { notifications } from '@mantine/notifications';
 import { useMemo, useState } from 'react';
@@ -11,6 +11,7 @@ import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { filterTableRows, type ColumnValues } from '../domain/columnFilters';
 import { listValues } from '../domain/derive';
+import { hallKey } from '../domain/stands';
 import { emailsOf, todayDay } from '../domain/text';
 import {
   ALL,
@@ -21,6 +22,7 @@ import {
   type TrackingFilter,
   type TrackingRow,
 } from '../domain/tracking';
+import { SavedTrackingViews } from './SavedTrackingViews';
 import classes from './ListViews.module.css';
 import { DEFAULT_COLUMNS, FIXED_COLUMNS, TRACKING_COLUMNS } from './trackingColumns';
 
@@ -57,6 +59,8 @@ export function TrackingPage({
   const [stage, setStage] = useState('');
   const [columnValues, setColumnValues] = useState<ColumnValues>({});
   const [query, setQuery] = useState('');
+  const [hall, setHall] = useState('');
+  const [missingAmount, setMissingAmount] = useState(false);
 
   const years = useMemo(() => {
     const s = new Set<number>(listValues(data.lists, 'Χρονιά').map(Number).filter(Boolean));
@@ -68,10 +72,22 @@ export function TrackingPage({
   const handlers = [ALL, NO_HANDLER, ...listValues(data.lists, 'Χειριστής').filter((h) => !h.includes(','))];
   const stages = listValues(data.lists, 'Πορεία ενδιαφέροντος');
   const today = todayDay();
+  const halls = new Map(
+    [...listValues(data.lists, 'Hall'), ...derived.leads.map((lead) => lead.row.hall ?? '')]
+      .filter((name) => Boolean(hallKey(name)))
+      .map((name) => [hallKey(name), name]),
+  );
 
   const rows = useMemo(
-    () => trackingRows(derived.leads, { year, handler, status: show, stage, query }, today, orange, red),
-    [derived.leads, year, handler, show, stage, query, today, orange, red],
+    () =>
+      trackingRows(
+        derived.leads,
+        { year, handler, status: show, stage, query, hall, missingAmount },
+        today,
+        orange,
+        red,
+      ),
+    [derived.leads, year, handler, show, stage, query, hall, missingAmount, today, orange, red],
   );
   const base = useMemo(() => baseLeads(derived.leads, { year, handler }), [derived.leads, year, handler]);
   const k = kpis(rows, orange, red);
@@ -143,6 +159,22 @@ export function TrackingPage({
             { value: 'all', label: 'Όλα' },
           ]}
         />
+        <NativeSelect
+          label="Περίπτερο"
+          value={hall}
+          data={[
+            { value: '', label: 'Όλα' },
+            ...Array.from(halls, ([value, label]) => ({ value, label })),
+            ...(hall && !halls.has(hall) ? [{ value: hall, label: hall }] : []),
+          ]}
+          onChange={(event) => setHall(event.currentTarget.value)}
+        />
+        <Checkbox
+          label="Χωρίς συμφωνημένο ποσό"
+          checked={missingAmount}
+          onChange={(event) => setMissingAmount(event.currentTarget.checked)}
+          mb="xs"
+        />
         <TextInput
           className={classes.search}
           label="Αναζήτηση"
@@ -167,6 +199,21 @@ export function TrackingPage({
           Αντιγραφή email
         </Button>
       </div>
+
+      <SavedTrackingViews
+        current={{ year, handler, status: show, stage, query, hall, missingAmount, columnValues, columns: cols }}
+        onApply={(view) => {
+          setYear(view.year);
+          setHandler(view.handler);
+          setShow(view.status);
+          setStage(view.stage);
+          setQuery(view.query);
+          setHall(view.hall ?? '');
+          setMissingAmount(view.missingAmount ?? false);
+          setCols(view.columns);
+          setColumnValues(view.columnValues);
+        }}
+      />
 
       <div className={classes.kpis} aria-live="polite">
         <Kpi value={k.overdue} label={`Πάνω από ${red} ημ. χωρίς επαφή`} tone="red" />
