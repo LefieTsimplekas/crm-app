@@ -1,4 +1,4 @@
-import { Button, Checkbox, Fieldset, Group, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
+import { Button, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
 import type { CSSProperties } from 'react';
 import { notifications } from '@mantine/notifications';
 import { useMemo, useState } from 'react';
@@ -11,7 +11,7 @@ import { store } from '../data/store';
 import { useData } from '../data/useData';
 import { filterTableRows, type ColumnValues } from '../domain/columnFilters';
 import { listValues } from '../domain/derive';
-import { emailsOf, handlerParts, norm, todayDay } from '../domain/text';
+import { emailsOf, todayDay } from '../domain/text';
 import {
   ALL,
   NO_HANDLER,
@@ -50,9 +50,7 @@ export function TrackingPage({
   const { state, error, data, derived } = useData();
   const [cols, setCols] = usePref('cols', DEFAULT_COLUMNS);
   const [prefYear, setYear] = usePref('year', 0);
-  const [legacyHandler] = usePref('handler', ALL);
-  const legacySelection = useMemo(() => (legacyHandler === ALL ? ALL : [legacyHandler]), [legacyHandler]);
-  const [selection, setSelection] = usePref('trackingHandlers', legacySelection);
+  const [handler, setHandler] = usePref('handler', ALL);
   const [orange] = usePref('orange', 7);
   const [red] = usePref('red', 21);
   const [show, setShow] = useState<TrackingFilter['status']>('open');
@@ -67,29 +65,15 @@ export function TrackingPage({
   }, [data.lists, derived.leads]);
   const latestWithLeads = derived.leads.reduce((mx, l) => Math.max(mx, l.year), 0);
   const year = prefYear || latestWithLeads || new Date().getFullYear();
-  const handlerOptions = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const name of [
-      ...listValues(data.lists, 'Χειριστής').flatMap(handlerParts),
-      ...derived.leads.flatMap((lead) => handlerParts(lead.handler)),
-      ...(selection === ALL ? [] : selection),
-    ]) {
-      const key = norm(name);
-      if (key !== norm(ALL) && key !== norm(NO_HANDLER) && !names.has(key)) names.set(key, name);
-    }
-    return [...names.values(), NO_HANDLER];
-  }, [data.lists, derived.leads, selection]);
-  const selectedNames = new Set(selection === ALL ? [] : selection.map(norm));
-  const picked = selection === ALL ? handlerOptions : handlerOptions.filter((name) => selectedNames.has(norm(name)));
-  const allPicked = picked.length === handlerOptions.length;
+  const handlers = [ALL, NO_HANDLER, ...listValues(data.lists, 'Χειριστής').filter((h) => !h.includes(','))];
   const stages = listValues(data.lists, 'Πορεία ενδιαφέροντος');
   const today = todayDay();
 
   const rows = useMemo(
-    () => trackingRows(derived.leads, { year, handlers: selection, status: show, stage, query }, today, orange, red),
-    [derived.leads, year, selection, show, stage, query, today, orange, red],
+    () => trackingRows(derived.leads, { year, handler, status: show, stage, query }, today, orange, red),
+    [derived.leads, year, handler, show, stage, query, today, orange, red],
   );
-  const base = useMemo(() => baseLeads(derived.leads, { year, handlers: selection }), [derived.leads, year, selection]);
+  const base = useMemo(() => baseLeads(derived.leads, { year, handler }), [derived.leads, year, handler]);
   const k = kpis(rows, orange, red);
   const columns = useMemo(
     () =>
@@ -141,6 +125,12 @@ export function TrackingPage({
           onChange={(event) => setYear(Number(event.currentTarget.value))}
         />
         <NativeSelect
+          label="Χειριστής"
+          data={[...new Set([...handlers, handler])]}
+          value={handler}
+          onChange={(event) => setHandler(event.currentTarget.value)}
+        />
+        <NativeSelect
           label="Εμφάνιση"
           value={show}
           onChange={(event) => {
@@ -178,30 +168,6 @@ export function TrackingPage({
         </Button>
       </div>
 
-      <Fieldset legend="Χειριστές" py="xs" className={classes.handlers}>
-        <Group gap="sm">
-          <Checkbox
-            size="xs"
-            label="Όλοι"
-            checked={allPicked}
-            indeterminate={!allPicked && picked.length > 0}
-            onChange={(event) => setSelection(event.currentTarget.checked ? ALL : [])}
-          />
-          {handlerOptions.map((name) => (
-            <Checkbox
-              key={name}
-              size="xs"
-              label={name}
-              checked={picked.includes(name)}
-              onChange={(event) => {
-                const next = event.currentTarget.checked ? [...picked, name] : picked.filter((value) => value !== name);
-                setSelection(next.length === handlerOptions.length ? ALL : next);
-              }}
-            />
-          ))}
-        </Group>
-      </Fieldset>
-
       <div className={classes.kpis} aria-live="polite">
         <Kpi value={k.overdue} label={`Πάνω από ${red} ημ. χωρίς επαφή`} tone="red" />
         <Kpi value={k.never} label="Καμία επαφή ακόμα" tone="red" />
@@ -230,7 +196,7 @@ export function TrackingPage({
       {rows.length === 0 ? (
         <Empty
           title="Δεν υπάρχουν leads με αυτά τα φίλτρα"
-          description="Ελέγξτε τους επιλεγμένους χειριστές, τη χρονιά και την εμφάνιση ή καθαρίστε την αναζήτηση."
+          description="Αλλάξτε χρονιά, χειριστή ή «Εμφάνιση: Όλα», ή καθαρίστε την αναζήτηση."
         />
       ) : (
         <DataTable<TrackingRow>

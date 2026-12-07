@@ -16,10 +16,6 @@
   font-size: 12px;
 }
 
-.handlers {
-  min-inline-size: 0;
-}
-
 .search {
   flex: 1 1 200px;
 }
