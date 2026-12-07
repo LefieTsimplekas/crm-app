@@ -11,9 +11,8 @@ export interface TrackingRow {
 }
 export interface TrackingFilter {
   year: number;
-  /** 'Όλοι' | 'Χωρίς χειριστή' | όνομα */
-  handler: string;
-  showClosed: boolean;
+  handlers: string[] | typeof ALL;
+  status: 'open' | 'closed' | 'all';
   stage: string;
   query: string;
 }
@@ -29,7 +28,7 @@ export function signalOf(lead: Lead, today: number, orange: number, red: number)
   return { days, signal: 'green', label: `πριν ${days} ημ.` };
 }
 
-export const matchesHandler = (handler: string, filter: string): boolean =>
+const matchesHandler = (handler: string, filter: string): boolean =>
   filter === ALL
     ? true
     : filter === NO_HANDLER
@@ -59,8 +58,11 @@ function searchText(l: Lead): string {
 }
 
 /** Leads της χρονιάς/χειριστή (χωρίς τα υπόλοιπα φίλτρα) – για το pipeline. */
-export const baseLeads = (leads: Lead[], f: Pick<TrackingFilter, 'year' | 'handler'>): Lead[] =>
-  leads.filter((l) => l.year === f.year && matchesHandler(l.handler, f.handler));
+export const baseLeads = (leads: Lead[], f: Pick<TrackingFilter, 'year' | 'handlers'>): Lead[] =>
+  leads.filter(
+    (lead) =>
+      lead.year === f.year && (f.handlers === ALL || f.handlers.some((name) => matchesHandler(lead.handler, name))),
+  );
 
 /** Η λίστα Παρακολούθησης: ανοιχτά πρώτα, με την παλαιότερη επαφή πάνω. */
 export function trackingRows(
@@ -72,7 +74,12 @@ export function trackingRows(
 ): TrackingRow[] {
   const q = fold(f.query);
   const rows = baseLeads(leads, f)
-    .filter((l) => (f.showClosed || l.open) && (!f.stage || l.stage === f.stage) && (!q || searchText(l).includes(q)))
+    .filter(
+      (lead) =>
+        (f.status === 'all' || lead.open === (f.status === 'open')) &&
+        (!f.stage || lead.stage === f.stage) &&
+        (!q || searchText(lead).includes(q)),
+    )
     .map((lead) => ({ lead, ...signalOf(lead, today, orange, red) }));
   const rank = (r: TrackingRow) => (r.lead.open ? 1e6 + r.lead.lastDay : 5e6);
   return rows.sort((a, b) => rank(a) - rank(b) || a.lead.id - b.lead.id);
