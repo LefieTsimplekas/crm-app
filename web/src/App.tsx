@@ -23,6 +23,7 @@ import { HelpPage } from './pages/HelpPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ReportPage } from './pages/ReportPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { StandBookingsPage } from './pages/StandBookingsPage';
 import { SummaryPage } from './pages/SummaryPage';
 import { DemoFloorPlans } from './demo/FloorPlans';
 import { TeamFilesPage } from './pages/TeamFilesPage';
@@ -33,6 +34,7 @@ const demo = import.meta.env.MODE === 'demo';
 const NAV: NavItem[] = [
   { id: 'tracking', label: 'Παρακολούθηση' },
   { id: 'companies', label: 'Εταιρείες' },
+  { id: 'stand-bookings', label: 'Κρατήσεις stand' },
   { id: 'history', label: 'Ενέργειες' },
   { id: 'summary', label: 'Σύνοψη' },
   { id: 'report', label: 'Αναφορά' },
@@ -47,6 +49,7 @@ export function App() {
   const promptInstall = useInstallPrompt();
   const { live, derived, state } = useData();
   const [documentTool, setDocumentTool] = useState<'offer' | 'import' | null>(null);
+  const [bookingRevision, setBookingRevision] = useState(0);
   const [creatingLead, setCreatingLead] = useState(false);
   const [creatingItem, setCreatingItem] = useState<CompanyItemRequest | null>(null);
   const [selection, setSelection] = useState<{ code: number; uid: string } | null>(null);
@@ -124,7 +127,12 @@ export function App() {
   const items =
     access.tabs === null
       ? NAV
-      : NAV.filter((item) => item.id === 'team-files' || (item.id !== 'settings' && access.tabs?.includes(item.id)));
+      : NAV.filter(
+          (item) =>
+            item.id === 'team-files' ||
+            (item.id === 'stand-bookings' && access.tabs?.includes('tracking')) ||
+            (item.id !== 'settings' && access.tabs?.includes(item.id)),
+        );
   const page = items.find((item) => `#${item.id}` === hash) ?? items[0];
   const selected = selection?.uid === session.user.id ? selection : null;
   const openCompany = (code: number) => setSelection({ code, uid: session.user.id });
@@ -180,10 +188,12 @@ export function App() {
         />
       ) : page.id === 'companies' ? (
         <CompaniesPage onOpen={openCompany} />
+      ) : page.id === 'stand-bookings' ? (
+        <StandBookingsPage onOpenCompany={openCompany} revision={bookingRevision} />
       ) : page.id === 'history' ? (
         <HistoryPage onOpenCompany={openCompany} />
       ) : page.id === 'summary' ? (
-        <SummaryPage />
+        <SummaryPage onOpenCompany={openCompany} />
       ) : page.id === 'report' ? (
         <ReportPage email={session.user.email ?? ''} readOnly={readOnly} />
       ) : page.id === 'floor-plans' ? (
@@ -228,6 +238,7 @@ export function App() {
         readOnly={readOnly}
         opened={selected !== null}
         company={selected ? derived.companies.get(selected.code) : undefined}
+        onBookingSaved={() => setBookingRevision((revision) => revision + 1)}
         onClose={() => setSelection(null)}
       />
     </AppLayout>

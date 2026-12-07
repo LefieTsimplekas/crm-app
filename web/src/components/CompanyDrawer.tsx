@@ -12,6 +12,7 @@ import { ContactForm } from './ContactForm';
 import { Emails } from './Emails';
 import { MergeCompanyDialog } from './MergeCompanyDialog';
 import { OfferForm } from './OfferForm';
+import { StandBookingDialog } from './StandBookingDialog';
 import { LeadForm } from './LeadForm';
 import { RemoveCompanyItemDialog, type CompanyItemToRemove } from './RemoveCompanyItemDialog';
 
@@ -20,6 +21,7 @@ const euros = new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR
 type Editor =
   | { code: number; kind: 'contact'; contact?: ContactRow }
   | { code: number; kind: 'action'; action?: ActionRow; year?: number }
+  | { code: number; kind: 'booking'; lead: LeadRow }
   | { code: number; kind: 'offer'; lead: LeadRow }
   | { code: number; kind: 'lead'; lead?: LeadRow }
   | { code: number; kind: 'company' | 'rename' | 'merge' }
@@ -39,12 +41,14 @@ export function CompanyDrawer({
   readOnly,
   opened,
   company,
+  onBookingSaved,
   onClose,
 }: {
   userId: string;
   readOnly: boolean;
   opened: boolean;
   company?: Company;
+  onBookingSaved: () => void;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<Editor | null>(null);
@@ -232,6 +236,14 @@ export function CompanyDrawer({
                             <Button
                               variant="default"
                               size="compact-sm"
+                              aria-label={`Κράτηση stand lead ${lead.year}`}
+                              onClick={() => setEditing({ code: company.code, kind: 'booking', lead: lead.row })}
+                            >
+                              Κράτηση stand
+                            </Button>
+                            <Button
+                              variant="default"
+                              size="compact-sm"
                               aria-label={`Επεξεργασία lead ${lead.year}`}
                               onClick={() => setEditing({ code: company.code, kind: 'lead', lead: lead.row })}
                             >
@@ -387,6 +399,16 @@ export function CompanyDrawer({
             sqm: activeEditor.lead.sqm ?? '',
           }}
           onClose={closeForm}
+        />
+      )}
+      {activeEditor?.kind === 'booking' && (
+        <StandBookingDialog
+          lead={activeEditor.lead}
+          onClose={closeForm}
+          onSaved={() => {
+            onBookingSaved();
+            saved('Η κράτηση ενημερώθηκε.');
+          }}
         />
       )}
       {company && activeEditor?.kind === 'lead' && (
