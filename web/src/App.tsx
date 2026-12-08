@@ -27,7 +27,7 @@ import { StandBookingsPage } from './pages/StandBookingsPage';
 import { SummaryPage } from './pages/SummaryPage';
 import { DemoFloorPlans } from './demo/FloorPlans';
 import { TeamFilesPage } from './pages/TeamFilesPage';
-import { TrackingPage } from './pages/TrackingPage';
+import { defaultTrackingTabFilters, TrackingPage, type TrackingTabFilters } from './pages/TrackingPage';
 
 const demo = import.meta.env.MODE === 'demo';
 
@@ -50,6 +50,7 @@ export function App() {
   const { live, derived, state } = useData();
   const [documentTool, setDocumentTool] = useState<'offer' | 'import' | null>(null);
   const [bookingRevision, setBookingRevision] = useState(0);
+  const [trackingFilters, setTrackingFilters] = useState<{ uid: string; filters: TrackingTabFilters }>();
   const [creatingLead, setCreatingLead] = useState(false);
   const [creatingItem, setCreatingItem] = useState<CompanyItemRequest | null>(null);
   const [selection, setSelection] = useState<{ code: number; uid: string } | null>(null);
@@ -97,6 +98,7 @@ export function App() {
     await Promise.all([flushPrefs(), flushTraffic()]);
     await supabase.auth.signOut();
     setSelection(null);
+    setTrackingFilters(undefined);
     setCreatingLead(false);
     setDocumentTool(null);
     setCreatingItem(null);
@@ -181,6 +183,16 @@ export function App() {
         <Alert>Δεν έχουν οριστεί διαθέσιμες καρτέλες για αυτόν τον λογαριασμό.</Alert>
       ) : page.id === 'tracking' ? (
         <TrackingPage
+          filters={trackingFilters?.uid === session.user.id ? trackingFilters.filters : defaultTrackingTabFilters}
+          onFiltersChange={(changes) =>
+            setTrackingFilters((current) => ({
+              uid: session.user.id,
+              filters: {
+                ...(current?.uid === session.user.id ? current.filters : defaultTrackingTabFilters),
+                ...changes,
+              },
+            }))
+          }
           onOpenCompany={openCompany}
           onQuickAction={
             readOnly ? undefined : (companyCode, year) => setCreatingItem({ kind: 'action', companyCode, year })
@@ -189,7 +201,7 @@ export function App() {
       ) : page.id === 'companies' ? (
         <CompaniesPage onOpen={openCompany} />
       ) : page.id === 'stand-bookings' ? (
-        <StandBookingsPage onOpenCompany={openCompany} revision={bookingRevision} />
+        <StandBookingsPage onOpenCompany={openCompany} revision={bookingRevision} readOnly={readOnly} />
       ) : page.id === 'history' ? (
         <HistoryPage onOpenCompany={openCompany} />
       ) : page.id === 'summary' ? (
