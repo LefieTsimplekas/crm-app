@@ -6,7 +6,7 @@ import { useInstallPrompt } from './components/useInstallPrompt';
 import { LoginPage } from './auth/LoginPage';
 import { useCrmAccess } from './auth/useCrmAccess';
 import { useSession } from './auth/useSession';
-import { AppLayout, type NavItem } from './components/AppLayout';
+import { AppLayout, type NavEntry, type NavItem } from './components/AppLayout';
 import { flushPrefs, loadPrefs } from './data/prefs';
 import { store } from './data/store';
 import { flushTraffic, supabase, trackTrafficFor } from './data/supabase';
@@ -31,17 +31,29 @@ import { defaultTrackingTabFilters, TrackingPage, type TrackingTabFilters } from
 
 const demo = import.meta.env.MODE === 'demo';
 
-const NAV: NavItem[] = [
+const NAV: NavEntry[] = [
   { id: 'tracking', label: 'Παρακολούθηση' },
   { id: 'companies', label: 'Εταιρείες' },
-  { id: 'stand-bookings', label: 'Κρατήσεις stand' },
-  { id: 'history', label: 'Ενέργειες' },
+  {
+    id: 'operations',
+    label: 'Ενέργειες',
+    items: [
+      { id: 'stand-bookings', label: 'Κρατήσεις stand' },
+      { id: 'history', label: 'Ενέργειες' },
+    ],
+  },
   { id: 'summary', label: 'Σύνοψη' },
   { id: 'report', label: 'Αναφορά' },
   { id: 'floor-plans', label: 'Κατόψεις' },
   { id: 'team-files', label: 'Αρχεία ομάδας' },
-  { id: 'settings', label: 'Ρυθμίσεις' },
-  { id: 'help', label: 'Οδηγίες' },
+  {
+    id: 'settings-menu',
+    label: 'Settings',
+    items: [
+      { id: 'settings', label: 'Ρυθμίσεις' },
+      { id: 'help', label: 'Οδηγίες' },
+    ],
+  },
 ];
 
 export function App() {
@@ -125,17 +137,20 @@ export function App() {
       </Center>
     );
 
-  const readOnly = access.tabs !== null;
-  const items =
-    access.tabs === null
-      ? NAV
-      : NAV.filter(
-          (item) =>
-            item.id === 'team-files' ||
-            (item.id === 'stand-bookings' && access.tabs?.includes('tracking')) ||
-            (item.id !== 'settings' && access.tabs?.includes(item.id)),
-        );
-  const page = items.find((item) => `#${item.id}` === hash) ?? items[0];
+  const allowedTabs = access.tabs;
+  const readOnly = allowedTabs !== null;
+  const canSee = ({ id }: NavItem) =>
+    allowedTabs === null ||
+    id === 'team-files' ||
+    (id === 'stand-bookings' && allowedTabs.includes('tracking')) ||
+    (id !== 'settings' && allowedTabs.includes(id));
+  const items = NAV.flatMap<NavEntry>((entry) => {
+    if (!('items' in entry)) return canSee(entry) ? [entry] : [];
+    const children = entry.items.filter(canSee);
+    return children.length ? [{ ...entry, items: children }] : [];
+  });
+  const pages = items.flatMap((entry) => ('items' in entry ? entry.items : [entry]));
+  const page = pages.find((item) => `#${item.id}` === hash) ?? pages[0];
   const selected = selection?.uid === session.user.id ? selection : null;
   const openCompany = (code: number) => setSelection({ code, uid: session.user.id });
 
