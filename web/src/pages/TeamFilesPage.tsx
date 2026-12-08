@@ -1,6 +1,7 @@
 import { Alert, Anchor, Button, Group, Paper, Stack, TextInput, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { CompanyFormDialog } from '../components/CompanyFormDialog';
+import { copyText } from '../components/Emails';
 import { Empty, ErrorView, Loading } from '../components/StateViews';
 import { supabase } from '../data/supabase';
 import { TeamWorkbookPreview } from './TeamWorkbookPreview';
@@ -22,9 +23,9 @@ function isSecureLink(value: string) {
 export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
   const [state, setState] = useState<FilesState>(demo ? { status: 'ready', files: [] } : { status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<TeamFile | 'new'>();
   const [preview, setPreview] = useState<{ title: string; object: string }>();
-  const canAdd = !readOnly && !demo;
+  const canEdit = !readOnly && !demo;
 
   function reload() {
     setState({ status: 'loading' });
@@ -51,14 +52,15 @@ export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
 
   return (
     <Stack gap="sm">
+      <Title order={2}>Αρχεία ομάδας</Title>
       <Group justify="space-between">
-        <Title order={2}>Αρχεία ομάδας</Title>
-        {canAdd && state.status === 'ready' && <Button onClick={() => setAdding(true)}>Προσθήκη συνδέσμου</Button>}
+        <Title order={3}>Χρήσιμοι σύνδεσμοι</Title>
+        {canEdit && state.status === 'ready' && <Button onClick={() => setDraft('new')}>+ Νέος σύνδεσμος</Button>}
       </Group>
       {state.status === 'loading' ? (
         <Loading label="Φόρτωση αρχείων ομάδας…" />
       ) : state.status !== 'ready' ? (
-        <ErrorView message="Δεν φορτώθηκαν οι σύνδεσμοι των αρχείων." onRetry={reload} />
+        <ErrorView message="Δεν φορτώθηκαν οι χρήσιμοι σύνδεσμοι." onRetry={reload} />
       ) : state.files.length ? (
         <Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: 'none' }}>
           {state.files.map(({ title, url, preview_object }) => (
@@ -75,23 +77,42 @@ export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
                       Προεπισκόπηση
                     </Button>
                   )}
+                  <Button
+                    variant="default"
+                    size="compact-sm"
+                    aria-label={`Αντιγραφή: ${title}`}
+                    onClick={() => void copyText(url, 'Ο σύνδεσμος αντιγράφηκε.')}
+                  >
+                    Αντιγραφή
+                  </Button>
                   <Anchor href={url} target="_blank" rel="noopener noreferrer" aria-label={`Άνοιγμα: ${title}`}>
                     Άνοιγμα
                   </Anchor>
+                  {canEdit && (
+                    <Button
+                      variant="subtle"
+                      size="compact-sm"
+                      aria-label={`Επεξεργασία: ${title}`}
+                      onClick={() => setDraft({ title, url })}
+                    >
+                      Επεξεργασία
+                    </Button>
+                  )}
                 </Group>
               </Group>
             </Paper>
           ))}
         </Stack>
       ) : (
-        <Empty title="Δεν έχουν προστεθεί αρχεία ομάδας." />
+        <Empty title="Δεν έχουν προστεθεί σύνδεσμοι." />
       )}
       {preview && <TeamWorkbookPreview {...preview} onClose={() => setPreview(undefined)} />}
-      {canAdd && adding && (
-        <AddTeamFile
-          onClose={() => setAdding(false)}
-          onAdded={() => {
-            setAdding(false);
+      {canEdit && draft && (
+        <TeamLinkForm
+          original={draft === 'new' ? undefined : draft}
+          onClose={() => setDraft(undefined)}
+          onSaved={() => {
+            setDraft(undefined);
             reload();
           }}
         />
@@ -100,14 +121,23 @@ export function TeamFilesPage({ readOnly }: { readOnly: boolean }) {
   );
 }
 
-function AddTeamFile({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
-  const [title, setTitle] = useState('');
-  const [url, setUrl] = useState('');
+function TeamLinkForm({
+  original,
+  onClose,
+  onSaved,
+}: {
+  original?: TeamFile;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [title, setTitle] = useState(original?.title ?? '');
+  const [url, setUrl] = useState(original?.url ?? '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [stale, setStale] = useState(false);
 
   async function save() {
-    if (pending) return;
+    if (pending || stale) return;
     if (!title.trim() || !isSecureLink(url.trim())) {
       setError('Συμπλήρωσε τίτλο και έγκυρο σύνδεσμο HTTPS.');
       return;
@@ -116,13 +146,22 @@ function AddTeamFile({ onClose, onAdded }: { onClose: () => void; onAdded: () =>
     setError('');
     try {
       const file = { title: title.trim(), url: new URL(url.trim()).href };
-      const { error: saveError } = await supabase.from('team_files').insert(file);
+      const table = supabase.from('team_files');
+      const write = original
+        ? table.update(file).eq('title', original.title).eq('url', original.url)
+        : table.insert(file);
+      const { data, error: saveError } = await write.select('title').maybeSingle();
       if (saveError?.code === '23505') {
-        setError('Υπάρχει ήδη αρχείο με αυτόν τον τίτλο. Διάλεξε διαφορετικό τίτλο.');
+        setError('Υπάρχει ήδη σύνδεσμος με αυτόν τον τίτλο. Διάλεξε διαφορετικό τίτλο.');
         return;
       }
       if (saveError) throw saveError;
-      onAdded();
+      if (!data) {
+        setStale(true);
+        setError('Ο σύνδεσμος έχει αλλάξει. Κλείσε τη φόρμα και άνοιξέ την ξανά από την ενημερωμένη λίστα.');
+        return;
+      }
+      onSaved();
     } catch {
       setError('Ο σύνδεσμος δεν αποθηκεύτηκε. Δοκίμασε ξανά.');
     } finally {
@@ -132,10 +171,11 @@ function AddTeamFile({ onClose, onAdded }: { onClose: () => void; onAdded: () =>
 
   return (
     <CompanyFormDialog
-      title="Προσθήκη συνδέσμου"
+      title={original ? 'Επεξεργασία συνδέσμου' : 'Νέος σύνδεσμος'}
       submitLabel="Αποθήκευση"
+      submitDisabled={stale}
       pending={pending}
-      onClose={onClose}
+      onClose={stale ? onSaved : onClose}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
