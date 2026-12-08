@@ -45,6 +45,7 @@ function Kpi({ value, label, tone }: { value: number; label: string; tone?: 'red
 export type TrackingTabFilters = Pick<TrackingFilter, 'status' | 'stage' | 'query'> & {
   hall: string;
   missingAmount: boolean;
+  withoutNextYearLead: boolean;
   columnValues: ColumnValues;
 };
 
@@ -54,6 +55,7 @@ export const defaultTrackingTabFilters: TrackingTabFilters = {
   query: '',
   hall: '',
   missingAmount: false,
+  withoutNextYearLead: false,
   columnValues: {},
 };
 
@@ -83,6 +85,8 @@ export function TrackingPage({
   }, [data.lists, derived.leads]);
   const latestWithLeads = derived.leads.reduce((mx, l) => Math.max(mx, l.year), 0);
   const year = prefYear || latestWithLeads || new Date().getFullYear();
+  const canCompareNextYear = years.includes(year + 1);
+  const withoutNextYearLead = canCompareNextYear && filters.withoutNextYearLead;
   const handlers = [ALL, NO_HANDLER, ...listValues(data.lists, 'Χειριστής').filter((h) => !h.includes(','))];
   const stages = listValues(data.lists, 'Πορεία ενδιαφέροντος');
   const today = todayDay();
@@ -96,14 +100,17 @@ export function TrackingPage({
     () =>
       trackingRows(
         derived.leads,
-        { year, handler, status: show, stage, query, hall, missingAmount },
+        { year, handler, status: show, stage, query, hall, missingAmount, withoutNextYearLead },
         today,
         orange,
         red,
       ),
-    [derived.leads, year, handler, show, stage, query, hall, missingAmount, today, orange, red],
+    [derived.leads, year, handler, show, stage, query, hall, missingAmount, withoutNextYearLead, today, orange, red],
   );
-  const base = useMemo(() => baseLeads(derived.leads, { year, handler }), [derived.leads, year, handler]);
+  const base = useMemo(
+    () => baseLeads(derived.leads, { year, handler, withoutNextYearLead }),
+    [derived.leads, year, handler, withoutNextYearLead],
+  );
   const k = kpis(rows, orange, red);
   const columns = useMemo(
     () =>
@@ -152,7 +159,10 @@ export function TrackingPage({
           label="Χρονιά"
           data={[...new Set([...years, year])].sort((a, b) => a - b).map(String)}
           value={String(year)}
-          onChange={(event) => setYear(Number(event.currentTarget.value))}
+          onChange={(event) => {
+            setYear(Number(event.currentTarget.value));
+            onFiltersChange({ withoutNextYearLead: false });
+          }}
         />
         <NativeSelect
           label="Χειριστής"
@@ -173,6 +183,19 @@ export function TrackingPage({
             { value: 'all', label: 'Όλα' },
           ]}
         />
+        {canCompareNextYear && (
+          <Button
+            variant={withoutNextYearLead ? 'filled' : 'default'}
+            aria-pressed={withoutNextYearLead}
+            onClick={() =>
+              onFiltersChange(
+                withoutNextYearLead ? { withoutNextYearLead: false } : { withoutNextYearLead: true, status: 'all' },
+              )
+            }
+          >
+            Χωρίς lead το {year + 1}
+          </Button>
+        )}
         <NativeSelect
           label="Περίπτερο"
           value={hall}
@@ -215,7 +238,18 @@ export function TrackingPage({
       </div>
 
       <SavedTrackingViews
-        current={{ year, handler, status: show, stage, query, hall, missingAmount, columnValues, columns: cols }}
+        current={{
+          year,
+          handler,
+          status: show,
+          stage,
+          query,
+          hall,
+          missingAmount,
+          withoutNextYearLead,
+          columnValues,
+          columns: cols,
+        }}
         onApply={(view) => {
           setYear(view.year);
           setHandler(view.handler);
@@ -226,6 +260,7 @@ export function TrackingPage({
             query: view.query,
             hall: view.hall ?? '',
             missingAmount: view.missingAmount ?? false,
+            withoutNextYearLead: view.withoutNextYearLead ?? false,
             columnValues: view.columnValues,
           });
         }}
