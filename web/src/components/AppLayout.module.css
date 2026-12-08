@@ -70,6 +70,9 @@
 }
 
 .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: none;
   color: var(--crm-header-text-muted);
   padding: 10px 14px;
@@ -80,7 +83,8 @@
   white-space: nowrap;
 }
 
-.tab[aria-current='page'] {
+.tab[aria-current='page'],
+.tab[data-active] {
   background: var(--mantine-color-body);
   color: var(--mantine-color-text);
 }

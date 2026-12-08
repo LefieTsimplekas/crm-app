@@ -1,4 +1,5 @@
-import { Badge, Button, Title, UnstyledButton } from '@mantine/core';
+import { Badge, Button, Menu, Title, UnstyledButton } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import classes from './AppLayout.module.css';
 import { ExportExcelButton } from './ExportExcelButton';
@@ -7,10 +8,12 @@ export interface NavItem {
   id: string;
   label: string;
 }
+export type NavEntry = NavItem | (NavItem & { items: NavItem[] });
+
 interface Props {
   email: string;
   live: boolean;
-  items: NavItem[];
+  items: NavEntry[];
   current?: string;
   readOnly: boolean;
   onNavigate: (id: string) => void;
@@ -63,16 +66,41 @@ export function AppLayout({
           </div>
         </div>
         <nav aria-label="Κύρια πλοήγηση" className={classes.nav}>
-          {items.map((it) => (
-            <UnstyledButton
-              key={it.id}
-              className={classes.tab}
-              aria-current={it.id === current ? 'page' : undefined}
-              onClick={() => onNavigate(it.id)}
-            >
-              {it.label}
-            </UnstyledButton>
-          ))}
+          {items.map((entry) =>
+            'items' in entry ? (
+              <Menu key={entry.id} position="bottom-start" withinPortal>
+                <Menu.Target>
+                  <UnstyledButton
+                    className={classes.tab}
+                    data-active={entry.items.some((item) => item.id === current) || undefined}
+                  >
+                    {entry.label}
+                    <IconChevronDown size={14} aria-hidden />
+                  </UnstyledButton>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {entry.items.map((item) => (
+                    <Menu.Item
+                      key={item.id}
+                      aria-current={item.id === current ? 'page' : undefined}
+                      onClick={() => onNavigate(item.id)}
+                    >
+                      {item.label}
+                    </Menu.Item>
+                  ))}
+                </Menu.Dropdown>
+              </Menu>
+            ) : (
+              <UnstyledButton
+                key={entry.id}
+                className={classes.tab}
+                aria-current={entry.id === current ? 'page' : undefined}
+                onClick={() => onNavigate(entry.id)}
+              >
+                {entry.label}
+              </UnstyledButton>
+            ),
+          )}
         </nav>
         {!readOnly && (
           <div className={classes.toolbar} aria-label="Ενέργειες CRM" role="group">
