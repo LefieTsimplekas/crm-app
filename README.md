@@ -103,7 +103,9 @@ returning user_id, tabs;
 
 ## Αρχεία ομάδας
 
-Εκτέλεσε το [`db/crm_readers.sql`](db/crm_readers.sql) και έπειτα το ενημερωμένο [`db/team_files.sql`](db/team_files.sql) στο Supabase SQL Editor πριν από τη δημοσίευση. Αν ο πίνακας υπάρχει ήδη, η εκτέλεση του ενημερωμένου SQL κρατά τους υπάρχοντες συνδέσμους. Οι χρήστες με δικαίωμα επεξεργασίας προσθέτουν αρχεία από **Αρχεία ομάδας → Προσθήκη συνδέσμου**. Για αλλαγή διεύθυνσης υπάρχοντος τίτλου, χρησιμοποίησε το SQL Editor.
+Για νέα εγκατάσταση, εκτέλεσε κατά σειρά τα [`db/crm_readers.sql`](db/crm_readers.sql), [`db/team_files.sql`](db/team_files.sql) και [`db/team_file_link_editing.sql`](db/team_file_link_editing.sql) στο Supabase SQL Editor πριν από τη δημοσίευση. Σε υπάρχουσα εγκατάσταση με ενεργά «Αρχεία ομάδας», εκτέλεσε το [`db/team_file_link_editing.sql`](db/team_file_link_editing.sql).
+
+Στα **Αρχεία ομάδας → Χρήσιμοι σύνδεσμοι** όλα τα μέλη μπορούν να ανοίγουν και να αντιγράφουν τους κοινούς συνδέσμους. Οι χρήστες με δικαίωμα επεξεργασίας μπορούν επίσης να προσθέτουν και να επεξεργάζονται συνδέσμους.
 
 ```sql
 insert into public.team_files (title, url)
