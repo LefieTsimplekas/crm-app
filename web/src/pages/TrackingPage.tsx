@@ -1,7 +1,7 @@
 import { Button, Checkbox, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
 import type { CSSProperties } from 'react';
 import { notifications } from '@mantine/notifications';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ColumnChooser } from '../components/ColumnChooser';
 import { DataTable } from '../components/DataTable';
 import { copyText } from '../components/Emails';
@@ -42,12 +42,31 @@ function Kpi({ value, label, tone }: { value: number; label: string; tone?: 'red
   );
 }
 
+export type TrackingTabFilters = Pick<TrackingFilter, 'status' | 'stage' | 'query'> & {
+  hall: string;
+  missingAmount: boolean;
+  columnValues: ColumnValues;
+};
+
+export const defaultTrackingTabFilters: TrackingTabFilters = {
+  status: 'open',
+  stage: '',
+  query: '',
+  hall: '',
+  missingAmount: false,
+  columnValues: {},
+};
+
 export function TrackingPage({
   onOpenCompany,
   onQuickAction,
+  filters,
+  onFiltersChange,
 }: {
   onOpenCompany: (code: number) => void;
   onQuickAction?: (code: number, year: number) => void;
+  filters: TrackingTabFilters;
+  onFiltersChange: (changes: Partial<TrackingTabFilters>) => void;
 }) {
   const { state, error, data, derived } = useData();
   const [cols, setCols] = usePref('cols', DEFAULT_COLUMNS);
@@ -55,12 +74,7 @@ export function TrackingPage({
   const [handler, setHandler] = usePref('handler', ALL);
   const [orange] = usePref('orange', 7);
   const [red] = usePref('red', 21);
-  const [show, setShow] = useState<TrackingFilter['status']>('open');
-  const [stage, setStage] = useState('');
-  const [columnValues, setColumnValues] = useState<ColumnValues>({});
-  const [query, setQuery] = useState('');
-  const [hall, setHall] = useState('');
-  const [missingAmount, setMissingAmount] = useState(false);
+  const { status: show, stage, columnValues, query, hall, missingAmount } = filters;
 
   const years = useMemo(() => {
     const s = new Set<number>(listValues(data.lists, 'Χρονιά').map(Number).filter(Boolean));
@@ -151,7 +165,7 @@ export function TrackingPage({
           value={show}
           onChange={(event) => {
             const value = event.currentTarget.value;
-            setShow(value === 'closed' || value === 'all' ? value : 'open');
+            onFiltersChange({ status: value === 'closed' || value === 'all' ? value : 'open' });
           }}
           data={[
             { value: 'open', label: 'Μόνο ανοιχτά' },
@@ -167,12 +181,12 @@ export function TrackingPage({
             ...Array.from(halls, ([value, label]) => ({ value, label })),
             ...(hall && !halls.has(hall) ? [{ value: hall, label: hall }] : []),
           ]}
-          onChange={(event) => setHall(event.currentTarget.value)}
+          onChange={(event) => onFiltersChange({ hall: event.currentTarget.value })}
         />
         <Checkbox
           label="Χωρίς συμφωνημένο ποσό"
           checked={missingAmount}
-          onChange={(event) => setMissingAmount(event.currentTarget.checked)}
+          onChange={(event) => onFiltersChange({ missingAmount: event.currentTarget.checked })}
           mb="xs"
         />
         <TextInput
@@ -181,7 +195,7 @@ export function TrackingPage({
           type="search"
           placeholder="εταιρεία, επαφή, τηλέφωνο, σημείωση…"
           value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
+          onChange={(event) => onFiltersChange({ query: event.currentTarget.value })}
         />
         <ColumnChooser
           all={TRACKING_COLUMNS.map((c) => c.key)}
@@ -190,9 +204,9 @@ export function TrackingPage({
           defaults={DEFAULT_COLUMNS}
           onChange={(next) => {
             setCols(next);
-            setColumnValues((current) =>
-              Object.fromEntries(Object.entries(current).filter(([key]) => next.includes(key))),
-            );
+            onFiltersChange({
+              columnValues: Object.fromEntries(Object.entries(columnValues).filter(([key]) => next.includes(key))),
+            });
           }}
         />
         <Button variant="default" onClick={copyAll}>
@@ -205,13 +219,15 @@ export function TrackingPage({
         onApply={(view) => {
           setYear(view.year);
           setHandler(view.handler);
-          setShow(view.status);
-          setStage(view.stage);
-          setQuery(view.query);
-          setHall(view.hall ?? '');
-          setMissingAmount(view.missingAmount ?? false);
           setCols(view.columns);
-          setColumnValues(view.columnValues);
+          onFiltersChange({
+            status: view.status,
+            stage: view.stage,
+            query: view.query,
+            hall: view.hall ?? '',
+            missingAmount: view.missingAmount ?? false,
+            columnValues: view.columnValues,
+          });
         }}
       />
 
@@ -232,7 +248,7 @@ export function TrackingPage({
             key={value}
             className={classes.stage}
             aria-pressed={stage === value}
-            onClick={() => setStage(stage === value ? '' : value)}
+            onClick={() => onFiltersChange({ stage: stage === value ? '' : value })}
           >
             {value}
             <b>{base.filter((lead) => lead.stage === value).length}</b>
@@ -250,7 +266,7 @@ export function TrackingPage({
           id="trk"
           caption={`Παρακολούθηση leads ${year}`}
           columns={columns}
-          filterState={{ values: columnValues, onChange: setColumnValues }}
+          filterState={{ values: columnValues, onChange: (values) => onFiltersChange({ columnValues: values }) }}
           rows={rows}
           rowKey={(r) => r.lead.id}
           leading={
