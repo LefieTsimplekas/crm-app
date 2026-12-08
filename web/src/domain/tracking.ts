@@ -20,6 +20,7 @@ export interface TrackingFilter {
   query: string;
   hall?: string;
   missingAmount?: boolean;
+  withoutNextYearLead?: boolean;
 }
 export type TrackingView = TrackingFilter & { name: string; columnValues: ColumnValues; columns: string[] };
 export const ALL = 'Όλοι';
@@ -63,9 +64,15 @@ function searchText(l: Lead): string {
   );
 }
 
-/** Leads της χρονιάς/χειριστή (χωρίς τα υπόλοιπα φίλτρα) – για το pipeline. */
-export const baseLeads = (leads: Lead[], f: Pick<TrackingFilter, 'year' | 'handler'>): Lead[] =>
-  leads.filter((l) => l.year === f.year && matchesHandler(l.handler, f.handler));
+/** Βάση της Παρακολούθησης και του pipeline για τη χρονιά και τον χειριστή. */
+export function baseLeads(leads: Lead[], f: Pick<TrackingFilter, 'year' | 'handler' | 'withoutNextYearLead'>): Lead[] {
+  const withNextYearLead = f.withoutNextYearLead
+    ? new Set(leads.filter((lead) => lead.year === f.year + 1).map((lead) => lead.code))
+    : undefined;
+  return leads.filter(
+    (lead) => lead.year === f.year && matchesHandler(lead.handler, f.handler) && !withNextYearLead?.has(lead.code),
+  );
+}
 
 /** Η λίστα Παρακολούθησης: ανοιχτά πρώτα, με την παλαιότερη επαφή πάνω. */
 export function trackingRows(

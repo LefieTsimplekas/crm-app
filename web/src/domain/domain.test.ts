@@ -79,6 +79,20 @@ describe('Παρακολούθηση', () => {
       trackingRows(d.leads, { ...closed, handler: 'Katerina Benaki' }, today, 7, 21).map((row) => row.lead.id),
     ).toEqual([10]);
   });
+  it('αποκλείει εταιρεία με lead την επόμενη χρονιά ανεξάρτητα από χειριστή και κατάσταση', () => {
+    const past = must(d.leads.find((lead) => lead.id === 10));
+    const other = must(d.leads.find((lead) => lead.id === 13));
+    const leads = [
+      past,
+      other,
+      { ...past, id: 20, year: 2027, handler: 'Άλλος χειριστής', open: false },
+      { ...other, id: 21, year: 2028 },
+    ];
+    const filter = { ...f, year: 2026, status: 'all' as const, withoutNextYearLead: true };
+    expect(trackingRows(leads, filter, today, 7, 21).map((row) => row.lead.id)).toEqual([13]);
+    expect(trackingRows(leads, { ...filter, handler: past.handler }, today, 7, 21)).toHaveLength(0);
+    expect(trackingRows(leads, { ...filter, withoutNextYearLead: false }, today, 7, 21)).toHaveLength(2);
+  });
   it('αναζήτηση σε επαφή και σημειώσεις', () => {
     expect(trackingRows(d.leads, { ...f, query: 'ANNA' }, today, 7, 21)).toHaveLength(1);
     expect(trackingRows(d.leads, { ...f, query: 'σημειωση' }, today, 7, 21)).toHaveLength(1);
