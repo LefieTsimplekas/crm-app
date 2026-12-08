@@ -19,6 +19,7 @@ import { ErrorView } from './components/StateViews';
 import { LeadForm } from './components/LeadForm';
 import { CompaniesPage } from './pages/CompaniesPage';
 import { FloorPlansPage } from './pages/FloorPlansPage';
+import { FloorplanReformerPage } from './pages/FloorplanReformerPage';
 import { HelpPage } from './pages/HelpPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ReportPage } from './pages/ReportPage';
@@ -44,7 +45,14 @@ const NAV: NavEntry[] = [
   },
   { id: 'summary', label: 'Σύνοψη' },
   { id: 'report', label: 'Αναφορά' },
-  { id: 'floor-plans', label: 'Κατόψεις' },
+  {
+    id: 'floor-plans-menu',
+    label: 'Κατόψεις',
+    items: [
+      { id: 'floor-plans', label: 'Προβολή κατόψεων' },
+      { id: 'floorplan-reformer', label: 'Επεξεργασία κάτοψης' },
+    ],
+  },
   { id: 'team-files', label: 'Αρχεία ομάδας' },
   {
     id: 'settings-menu',
@@ -143,7 +151,7 @@ export function App() {
     allowedTabs === null ||
     id === 'team-files' ||
     (id === 'stand-bookings' && allowedTabs.includes('tracking')) ||
-    (id !== 'settings' && allowedTabs.includes(id));
+    (id !== 'settings' && id !== 'floorplan-reformer' && allowedTabs.includes(id));
   const items = NAV.flatMap<NavEntry>((entry) => {
     if (!('items' in entry)) return canSee(entry) ? [entry] : [];
     const children = entry.items.filter(canSee);
@@ -194,6 +202,7 @@ export function App() {
           Οι εταιρείες και οι επαφές είναι φανταστικές. Οι αλλαγές στις εγγραφές χάνονται με την ανανέωση.
         </Alert>
       )}
+      {!readOnly && <FloorplanReformerPage key={session.user.id} active={page?.id === 'floorplan-reformer'} />}
       {!page ? (
         <Alert>Δεν έχουν οριστεί διαθέσιμες καρτέλες για αυτόν τον λογαριασμό.</Alert>
       ) : page.id === 'tracking' ? (
@@ -229,7 +238,7 @@ export function App() {
         ) : (
           <FloorPlansPage key={session.user.id} />
         )
-      ) : page.id === 'team-files' ? (
+      ) : page.id === 'floorplan-reformer' ? null : page.id === 'team-files' ? (
         <TeamFilesPage key={session.user.id} readOnly={readOnly} />
       ) : page.id === 'settings' ? (
         <SettingsPage userId={session.user.id} />
