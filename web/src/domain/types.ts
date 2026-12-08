@@ -7,7 +7,7 @@ export interface CompanyRow {
   fgret: string | null;
   tellody: string | null;
   files_link: string | null;
-  list_id: string | null;
+  website?: string | null;
   created_at?: string;
 }
 export interface LeadRow {

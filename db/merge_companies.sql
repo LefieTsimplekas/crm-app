@@ -70,6 +70,7 @@ begin
       country = coalesce(nullif(btrim(country), ''), duplicate_company.country),
       fgret = coalesce(nullif(btrim(fgret), ''), duplicate_company.fgret),
       tellody = coalesce(nullif(btrim(tellody), ''), duplicate_company.tellody),
+      website = coalesce(nullif(btrim(website), ''), duplicate_company.website),
       list_id = coalesce(nullif(btrim(list_id), ''), duplicate_company.list_id),
       files_link = coalesce(nullif(btrim(files_link), ''), duplicate_company.files_link)
   where code = p_keep;

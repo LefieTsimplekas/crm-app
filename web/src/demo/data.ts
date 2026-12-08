@@ -41,7 +41,7 @@ export function createDemoData(): Dataset {
       fgret: index % 2 ? 'FG' : 'RET',
       tellody: index % 3 ? 'GR' : 'EN',
       files_link: null,
-      list_id: null,
+      website: null,
     })),
     contacts: companies.map((_, index) => ({
       id: index + 1,

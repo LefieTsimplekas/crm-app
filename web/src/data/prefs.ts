@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import type { CompanyCardLayout } from '../domain/companyCardLayout';
 import type { MatrixColumns, ReportPreferences } from '../domain/reportMetrics';
 import type { TrackingView } from '../domain/tracking';
 import { supabase } from './supabase';
@@ -9,6 +10,7 @@ import { supabase } from './supabase';
  */
 export interface Prefs {
   cols?: string[];
+  companyCardLayout?: CompanyCardLayout;
   sorts?: Record<string, { key: string; dir: 1 | -1 }>;
   widths?: Record<string, Record<string, number>>;
   year?: number;
@@ -25,6 +27,7 @@ const LS_KEY = demo ? 'leadscrm:demo:v2' : 'leadscrm:v2';
 let prefs: Prefs = read();
 let serverAll: Record<string, unknown> = {};
 let uid = '';
+let companyLayoutOwner = '';
 let syncOn = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
@@ -61,12 +64,17 @@ function legacy(all: Record<string, unknown>): Prefs {
 function emit() {
   listeners.forEach((l) => l());
 }
-function persist() {
+function cachePrefs() {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(prefs));
+    const localPrefs = { ...prefs };
+    delete localPrefs.companyCardLayout;
+    localStorage.setItem(LS_KEY, JSON.stringify(localPrefs));
   } catch {
     /* ιδιωτική περιήγηση: μόνο στη μνήμη */
   }
+}
+function persist() {
+  cachePrefs();
   if (!syncOn) return;
   clearTimeout(timer);
   timer = setTimeout(() => void flushPrefs(), 1200);
@@ -74,31 +82,62 @@ function persist() {
 export async function flushPrefs() {
   clearTimeout(timer);
   if (!syncOn || !uid) return;
-  const { data } = await supabase.from('user_prefs').select('prefs').eq('user_id', uid).maybeSingle();
+  const userId = uid;
+  const { data } = await supabase.from('user_prefs').select('prefs').eq('user_id', userId).maybeSingle();
+  if (uid !== userId || !syncOn) return;
   serverAll = { ...((data?.prefs as Record<string, unknown> | undefined) ?? serverAll), v2: prefs };
-  await supabase.from('user_prefs').upsert({ user_id: uid, prefs: serverAll, updated_at: new Date().toISOString() });
+  await supabase.from('user_prefs').upsert({ user_id: userId, prefs: serverAll, updated_at: new Date().toISOString() });
 }
+function companyLayoutKey(userId: string) {
+  return `${LS_KEY}:company-card:${userId}`;
+}
+
+function cachedCompanyLayout(userId: string): CompanyCardLayout | undefined {
+  try {
+    return JSON.parse(localStorage.getItem(companyLayoutKey(userId)) ?? 'null') ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function cacheCompanyLayout(userId: string, value: CompanyCardLayout | undefined) {
+  try {
+    if (value) localStorage.setItem(companyLayoutKey(userId), JSON.stringify(value));
+    else localStorage.removeItem(companyLayoutKey(userId));
+  } catch {
+    /* ιδιωτική περιήγηση: μόνο στη μνήμη */
+  }
+}
+
 export async function loadPrefs(userId: string) {
-  if (demo) return;
   uid = userId;
   syncOn = false;
+  clearTimeout(timer);
+  const localLayout = cachedCompanyLayout(userId);
+  companyLayoutOwner = userId;
+  prefs = { ...prefs, companyCardLayout: localLayout };
+  emit();
+  if (demo) return;
+
   const { data, error } = await supabase.from('user_prefs').select('prefs').eq('user_id', userId).maybeSingle();
+  if (uid !== userId) return;
+  const layoutChanged = prefs.companyCardLayout !== localLayout;
+  const pendingLayout = prefs.companyCardLayout;
   if (error) {
-    if (!Object.keys(prefs).length) prefs = legacy({});
+    if (!Object.keys(prefs).some((key) => key !== 'companyCardLayout'))
+      prefs = { ...legacy({}), companyCardLayout: pendingLayout };
     emit();
     return;
-  } // ο πίνακας δεν υπάρχει: μόνο τοπικά
+  }
   serverAll = (data?.prefs as Record<string, unknown>) ?? {};
   const v2 = serverAll.v2 as Prefs | undefined;
-  prefs = v2 && Object.keys(v2).length ? v2 : { ...legacy(serverAll), ...prefs };
+  prefs = v2 && Object.keys(v2).length ? { ...v2 } : { ...legacy(serverAll), ...prefs };
+  prefs.companyCardLayout = layoutChanged ? pendingLayout : (v2?.companyCardLayout ?? localLayout);
   syncOn = true;
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(prefs));
-  } catch {
-    /* */
-  }
+  cacheCompanyLayout(userId, prefs.companyCardLayout);
+  cachePrefs();
   emit();
-  if (!v2) await flushPrefs();
+  if (!v2 || layoutChanged || (!v2.companyCardLayout && localLayout)) await flushPrefs();
 }
 export function setPref<K extends keyof Prefs>(k: K, v: Prefs[K]) {
   prefs = { ...prefs, [k]: v };
@@ -119,4 +158,17 @@ export function usePref<K extends keyof Prefs>(
   const all = useSyncExternalStore(subscribe, snapshot);
   const set = useCallback((v: NonNullable<Prefs[K]>) => setPref(k, v), [k]);
   return [(all[k] ?? fallback) as NonNullable<Prefs[K]>, set];
+}
+
+export function useCompanyCardLayout(userId: string) {
+  const all = useSyncExternalStore(subscribe, snapshot);
+  const value = companyLayoutOwner === userId ? all.companyCardLayout : cachedCompanyLayout(userId);
+
+  function setLayout(layout: CompanyCardLayout) {
+    if (companyLayoutOwner !== userId) return;
+    cacheCompanyLayout(userId, layout);
+    setPref('companyCardLayout', layout);
+  }
+
+  return [value, setLayout] as const;
 }

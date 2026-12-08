@@ -38,7 +38,7 @@ export function exportSheets(dataset: Dataset, derived: Derived) {
       ['Αρ. επαφών', (company) => company.contacts.length],
       ['Tellody', (company) => company.row.tellody],
       ['Σύνδεσμος αρχείων', (company) => company.row.files_link],
-      ['Αναγνωριστικό List', (company) => company.row.list_id],
+      ['Ιστότοπος', (company) => company.row.website],
       ['Χρονιές ως lead', (company) => company.leads.length],
     ]),
     sheet('Leads', derived.leads, [

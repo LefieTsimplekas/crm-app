@@ -67,6 +67,14 @@ export function NewCompanyFields({
       )}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         <CountrySelect disabled={disabled} />
+        <TextInput
+          name="website"
+          label="Ιστότοπος"
+          placeholder="example.gr"
+          inputMode="url"
+          maxLength={2000}
+          disabled={disabled}
+        />
         {companyLists.map(([name, label]) => (
           <NativeSelect
             key={name}

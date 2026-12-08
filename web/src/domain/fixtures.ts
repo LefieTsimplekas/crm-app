@@ -14,7 +14,7 @@ export const fixture = (): Dataset => ({
       fgret: null,
       tellody: null,
       files_link: null,
-      list_id: null,
+      website: null,
     },
     {
       code: 2,
@@ -24,7 +24,7 @@ export const fixture = (): Dataset => ({
       fgret: null,
       tellody: null,
       files_link: null,
-      list_id: null,
+      website: null,
     },
     {
       code: 3,
@@ -34,7 +34,7 @@ export const fixture = (): Dataset => ({
       fgret: null,
       tellody: null,
       files_link: null,
-      list_id: null,
+      website: null,
     },
   ],
   leads: [
