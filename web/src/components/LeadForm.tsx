@@ -15,6 +15,7 @@ import { usePref } from '../data/prefs';
 import { store } from '../data/store';
 import { supabase } from '../data/supabase';
 import { useData } from '../data/useData';
+import { companyWebsite } from '../domain/companyWebsite';
 import { listValues } from '../domain/derive';
 import { handlerParts } from '../domain/text';
 import type { ActionRow, Company, CompanyRow, ContactRow, LeadRow } from '../domain/types';
@@ -77,6 +78,11 @@ export function LeadForm({
       setError('Επιλέξτε εταιρεία ή συμπληρώστε την επωνυμία της νέας εταιρείας.');
       return;
     }
+    const website = companyWebsite(field('website'));
+    if (website === undefined) {
+      setError('Συμπληρώστε έγκυρο ιστότοπο, π.χ. example.gr.');
+      return;
+    }
     const year = lead?.year ?? Number(field('year'));
     const sqm = field('sqm');
     const area = sqm === null ? null : Number(sqm);
@@ -131,6 +137,7 @@ export function LeadForm({
                 sector: field('sector'),
                 fgret: field('fgret'),
                 tellody: field('tellody'),
+                website,
               },
           p_lead: { year, ...fields },
           p_contact: Object.values(contact).some(Boolean) ? contact : null,

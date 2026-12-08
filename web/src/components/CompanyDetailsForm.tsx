@@ -4,6 +4,7 @@ import { sectorCompany } from '../data/sectorSuggestions';
 import { store } from '../data/store';
 import { supabase } from '../data/supabase';
 import { useData } from '../data/useData';
+import { companyWebsite } from '../domain/companyWebsite';
 import { listValues } from '../domain/derive';
 import type { CompanyRow } from '../domain/types';
 import { CompanyFormDialog } from './CompanyFormDialog';
@@ -43,6 +44,11 @@ export function CompanyDetailsForm({
       setError('Συμπληρώστε την επωνυμία της εταιρείας.');
       return;
     }
+    const website = companyWebsite(field('website'));
+    if (website === undefined) {
+      setError('Συμπληρώστε έγκυρο ιστότοπο, π.χ. example.gr.');
+      return;
+    }
     const values = rename
       ? { name }
       : {
@@ -51,7 +57,7 @@ export function CompanyDetailsForm({
           fgret: field('fgret'),
           tellody: field('tellody'),
           files_link: field('files_link'),
-          list_id: field('list_id'),
+          website,
         };
     const changed = Object.fromEntries(
       Object.entries(values).filter(
@@ -133,9 +139,12 @@ export function CompanyDetailsForm({
             })}
             <CountrySelect initial={company.country ?? ''} disabled={pending} />
             <TextInput
-              label="Αναγνωριστικό List"
-              name="list_id"
-              defaultValue={company.list_id ?? ''}
+              label="Ιστότοπος"
+              name="website"
+              placeholder="example.gr"
+              inputMode="url"
+              maxLength={2000}
+              defaultValue={company.website ?? ''}
               disabled={pending}
             />
           </SimpleGrid>

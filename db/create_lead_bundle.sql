@@ -2,6 +2,10 @@
 -- Η συνάρτηση γράφει όλες τις εγγραφές στην ίδια συναλλαγή, με τα δικαιώματα του χρήστη.
 begin;
 
+alter table public.companies
+  add column if not exists website text
+  check (website is null or (length(website) <= 2000 and website ~* '^https?://[^[:space:]@/?#]+([/?#][^[:space:]]*)?$'));
+
 alter table public.leads
   add column if not exists agreed_amount numeric(12, 2)
   check (agreed_amount between 0 and 9999999999.99);
@@ -39,8 +43,9 @@ begin
     if company_name is null then
       raise exception using message = 'Συμπληρώστε την επωνυμία της εταιρείας.', errcode = '22023';
     end if;
-    insert into public.companies (name, sector, country, fgret, tellody)
-    values (company_name, p_company ->> 'sector', p_company ->> 'country', p_company ->> 'fgret', p_company ->> 'tellody')
+    insert into public.companies (name, sector, country, fgret, tellody, website)
+    values (company_name, p_company ->> 'sector', p_company ->> 'country', p_company ->> 'fgret',
+      p_company ->> 'tellody', nullif(btrim(p_company ->> 'website'), ''))
     on conflict (lower(btrim(name))) do nothing
     returning * into company_record;
     if not found then

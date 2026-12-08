@@ -117,6 +117,12 @@ on conflict (title) do update set url = excluded.url;
 
 - [Προεπισκόπηση Excel από τον συγχρονισμένο φάκελο OneDrive](docs/team-workbook-preview.md)
 
+## Ιστότοπος και προσωπική διάταξη καρτέλας εταιρείας
+
+Πριν από τη δημοσίευση εκτέλεσε στο Supabase SQL Editor το [`db/create_lead_bundle.sql`](db/create_lead_bundle.sql) και έπειτα το [`db/merge_companies.sql`](db/merge_companies.sql). Ο «Ιστότοπος» είναι προαιρετικός στη φόρμα νέας εταιρείας και στην επεξεργασία στοιχείων εταιρείας.
+
+Η «Εξατομίκευση καρτέλας» αποθηκεύει την εμφάνιση ανά χρήστη μέσω του υπάρχοντος [`db/user_prefs.sql`](db/user_prefs.sql).
+
 ## Συμφωνημένο ποσό lead
 
 Πριν από τη δημοσίευση, εκτέλεσε ξανά το ενημερωμένο [`db/create_lead_bundle.sql`](db/create_lead_bundle.sql) στο Supabase SQL Editor. Προσθέτει το προαιρετικό ποσό χωρίς ΦΠΑ στις υπάρχουσες εγγραφές και ενημερώνει τη συνάρτηση δημιουργίας lead.
