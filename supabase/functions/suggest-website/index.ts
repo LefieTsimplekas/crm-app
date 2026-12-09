@@ -84,12 +84,14 @@ Deno.serve(async (request) => {
     });
     if (!candidates.length) return json({ website: null });
 
-    const selection = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const defaultModel = "openai/gpt-oss-20b";
+    const requestedModel = Deno.env.get("GROQ_MODEL")?.trim() || defaultModel;
+    const selectWebsite = (model: string) => fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${groqKey}`, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(12_000),
       body: JSON.stringify({
-        model: Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile",
+        model,
         temperature: 0,
         response_format: { type: "json_object" },
         messages: [
@@ -107,9 +109,23 @@ Deno.serve(async (request) => {
         ],
       }),
     });
-    if (selection.status === 429) return json({ error: "groq_limit" }, 429);
-    if (!selection.ok) return json({ error: "groq_error" }, 502);
-    const completion = await selection.json();
+    let selection = await selectWebsite(requestedModel);
+    let completion = await selection.json().catch(() => null);
+    const modelUnavailable = selection.status === 403 || selection.status === 404 ||
+      (selection.status === 400 &&
+        ["model_decommissioned", "model_not_found", "model_not_available"].includes(completion?.error?.code));
+    if (!selection.ok && requestedModel !== defaultModel && modelUnavailable) {
+      selection = await selectWebsite(defaultModel);
+      completion = await selection.json().catch(() => null);
+    }
+    if (!selection.ok) {
+      console.warn("Groq website selection failed", { status: selection.status });
+      if (selection.status === 401) return json({ error: "groq_invalid_key" }, 502);
+      if (selection.status === 403 || selection.status === 404) return json({ error: "groq_access" }, 502);
+      if (selection.status === 429) return json({ error: "groq_limit" }, 429);
+      return json({ error: "groq_error" }, 502);
+    }
+    if (!completion) return json({ error: "groq_error" }, 502);
     const choice = JSON.parse(completion?.choices?.[0]?.message?.content ?? "{}");
     const matched = candidates.find((candidate) => candidate.id === choice?.candidate_id);
     return json({ website: matched?.url ?? null });

@@ -11,6 +11,8 @@ const messages: Record<string, string> = {
   timeout: 'Η αναζήτηση καθυστέρησε. Δοκίμασε ξανά.',
   access_unavailable: 'Το Supabase δεν μπόρεσε να ελέγξει τα δικαιώματα επεξεργασίας στο CRM.',
   tavily_error: 'Το Tavily δεν ολοκλήρωσε την αναζήτηση. Δοκίμασε ξανά.',
+  groq_invalid_key: 'Το Groq απέρριψε το κλειδί. Έλεγξε το GROQ_API_KEY στα Secrets του Supabase.',
+  groq_access: 'Το Groq δεν επιτρέπει στο project να χρησιμοποιήσει το μοντέλο για την εύρεση ιστοτόπου.',
   groq_error: 'Το Groq δεν μπόρεσε να αξιολογήσει τα αποτελέσματα της αναζήτησης.',
 };
 export const lookupFailed = 'Η αναζήτηση ιστοτόπου δεν ολοκληρώθηκε.';
