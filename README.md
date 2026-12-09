@@ -26,7 +26,7 @@
 | --- | --- |
 | [`web/`](web/) | Εφαρμογή React. Το `src/pages/` έχει τις οθόνες, το `src/components/` τις φόρμες και τους πίνακες, το `src/domain/` τους κανόνες και τα tests και το `src/data/` τη σύνδεση με το Supabase. |
 | [`db/`](db/) | Αρχικό σχήμα και SQL για τις λειτουργίες του CRM. |
-| [`supabase/functions/`](supabase/functions/) | Οι Edge Functions `send-report`, `sync-floor-plan` και `suggest-sector`. |
+| [`supabase/functions/`](supabase/functions/) | Οι Edge Functions για αναφορές, κατόψεις, προτάσεις κλάδου και εύρεση ιστοτόπων. |
 | [`scripts/Sync-FloorPlan.ps1`](scripts/Sync-FloorPlan.ps1) | Συγχρονισμός PDF από τον φάκελο OneDrive σε Windows. |
 | [`index.html`](index.html), [`manifest.webmanifest`](manifest.webmanifest), [`sw.js`](sw.js) | Εφεδρική εφαρμογή HTML και τα αρχεία εγκατάστασής της. |
 | [`icons/`](icons/), [`img/`](img/) | Κοινά εικονίδια και λογότυπο προσφορών. Το [`icons/icon-192.png`](icons/icon-192.png) εμφανίζεται στην καρτέλα του browser. |
@@ -71,6 +71,18 @@ npm run build
 - [Αρχική ρύθμιση συγχρονισμού κατόψεων](docs/floor-plan-sync.md)
 - [Κατάλογος και διαχείριση κατόψεων](docs/floor-plan-catalog.md)
 - [Αποστολή αναφοράς μέσω Resend ή Gmail](docs/report-email.md)
+
+## Εύρεση ιστοτόπου εταιρείας
+
+Στα **Εταιρείες → καρτέλα εταιρείας → Στοιχεία εταιρείας**, το κουμπί **Εύρεση ιστοτόπου** στέλνει την επωνυμία και την επιλεγμένη χώρα, αν υπάρχει, σε μία βασική αναζήτηση Tavily. Το Groq επιλέγει μόνο από τα αποτελέσματα της αναζήτησης. Ο χρήστης ελέγχει τον σύνδεσμο και πατά **Χρήση ιστοτόπου** και **Αποθήκευση**.
+
+Πριν από τη δημοσίευση του React, βεβαιώσου ότι υπάρχουν τα `TAVILY_API_KEY` και `GROQ_API_KEY` στα **Edge Functions → Secrets** του Supabase και ότι έχει ήδη εφαρμοστεί το [`db/crm_readers.sql`](db/crm_readers.sql). Δημοσίευσε τη συνάρτηση από τη ρίζα του repo.
+
+```sh
+supabase functions deploy suggest-website --project-ref PROJECT_REF --no-verify-jwt
+```
+
+Η συνάρτηση ελέγχει το access token μέσω Supabase Auth και τα δικαιώματα επεξεργασίας μέσω `crm_can_edit` πριν καλέσει το Tavily.
 
 ## Λογαριασμοί μόνο ανάγνωσης
 

@@ -8,6 +8,7 @@ import { companyWebsite } from '../domain/companyWebsite';
 import { listValues } from '../domain/derive';
 import type { CompanyRow } from '../domain/types';
 import { CompanyFormDialog } from './CompanyFormDialog';
+import { CompanyWebsiteField } from './CompanyWebsiteField';
 import { CountrySelect } from './CountrySelect';
 import { SectorSuggestionButton } from './SectorSuggestionButton';
 
@@ -138,15 +139,7 @@ export function CompanyDetailsForm({
               );
             })}
             <CountrySelect initial={company.country ?? ''} disabled={pending} />
-            <TextInput
-              label="Ιστότοπος"
-              name="website"
-              placeholder="example.gr"
-              inputMode="url"
-              maxLength={2000}
-              defaultValue={company.website ?? ''}
-              disabled={pending}
-            />
+            <CompanyWebsiteField name={company.name} initial={company.website ?? ''} disabled={pending} />
           </SimpleGrid>
           <SectorSuggestionButton
             disabled={pending}
