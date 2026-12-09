@@ -73,7 +73,7 @@ export function App() {
   const [trackingFilters, setTrackingFilters] = useState<{ uid: string; filters: TrackingTabFilters }>();
   const [creatingLead, setCreatingLead] = useState(false);
   const [creatingItem, setCreatingItem] = useState<CompanyItemRequest | null>(null);
-  const [selection, setSelection] = useState<{ code: number; uid: string } | null>(null);
+  const [selection, setSelection] = useState<{ code: number; uid: string; leadYear?: number } | null>(null);
   const [hash, setHash] = useHash();
   const uid = session?.user.id;
   const [accessRevision, setAccessRevision] = useState(0);
@@ -160,7 +160,7 @@ export function App() {
   const pages = items.flatMap((entry) => ('items' in entry ? entry.items : [entry]));
   const page = pages.find((item) => `#${item.id}` === hash) ?? pages[0];
   const selected = selection?.uid === session.user.id ? selection : null;
-  const openCompany = (code: number) => setSelection({ code, uid: session.user.id });
+  const openCompany = (code: number, leadYear?: number) => setSelection({ code, leadYear, uid: session.user.id });
 
   return (
     <AppLayout
@@ -272,6 +272,8 @@ export function App() {
       <CompanyDrawer
         userId={session.user.id}
         readOnly={readOnly}
+        canViewFloorPlans={allowedTabs === null || allowedTabs.includes('floor-plans')}
+        leadYear={selected?.leadYear}
         opened={selected !== null}
         company={selected ? derived.companies.get(selected.code) : undefined}
         onBookingSaved={() => setBookingRevision((revision) => revision + 1)}

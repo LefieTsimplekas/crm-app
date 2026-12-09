@@ -11,6 +11,7 @@ import type { ActionRow, Company, ContactRow, LeadRow } from '../domain/types';
 import { ActionForm } from './ActionForm';
 import { CompanyCardLayoutDialog } from './CompanyCardLayoutDialog';
 import { CompanyDetailsForm } from './CompanyDetailsForm';
+import { CompanyFloorPlanDialog } from './CompanyFloorPlanDialog';
 import classes from './CompanyDrawer.module.css';
 import { ContactForm } from './ContactForm';
 import { Emails } from './Emails';
@@ -57,6 +58,8 @@ function orderedSections(order: string[], sections: Record<string, ReactNode>) {
 export function CompanyDrawer({
   userId,
   readOnly,
+  canViewFloorPlans,
+  leadYear,
   opened,
   company,
   onBookingSaved,
@@ -64,12 +67,15 @@ export function CompanyDrawer({
 }: {
   userId: string;
   readOnly: boolean;
+  canViewFloorPlans: boolean;
+  leadYear?: number;
   opened: boolean;
   company?: Company;
   onBookingSaved: () => void;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<Editor | null>(null);
+  const [floorPlanCompany, setFloorPlanCompany] = useState<number>();
   const [layoutOwner, setLayoutOwner] = useState<string>();
   const customizing = opened && layoutOwner === userId;
   const [savedLayout, setLayout] = useCompanyCardLayout(userId);
@@ -80,6 +86,8 @@ export function CompanyDrawer({
   const link = company?.row.files_link;
   const website = companyWebsite(company?.row.website);
   const leads = [...(company?.leads ?? [])].sort((a, b) => b.year - a.year);
+  const floorPlanOpen = opened && canViewFloorPlans && company != null && floorPlanCompany === company.code;
+  const planLead = leadYear === undefined ? leads[0] : leads.find((lead) => lead.year === leadYear);
   const actions = [...(company?.actions ?? [])].sort((a, b) => b.day - a.day || b.id - a.id);
 
   const closeForm = () => setEditing(null);
@@ -95,11 +103,12 @@ export function CompanyDrawer({
         onClose={() => {
           setEditing(null);
           setLayoutOwner(undefined);
+          setFloorPlanCompany(undefined);
           onClose();
         }}
-        trapFocus={!activeEditor && !customizing}
-        closeOnEscape={!activeEditor && !customizing}
-        closeOnClickOutside={!activeEditor && !customizing}
+        trapFocus={!activeEditor && !customizing && !floorPlanOpen}
+        closeOnEscape={!activeEditor && !customizing && !floorPlanOpen}
+        closeOnClickOutside={!activeEditor && !customizing && !floorPlanOpen}
         position="right"
         size="min(640px, 100vw)"
         classNames={{
@@ -126,6 +135,16 @@ export function CompanyDrawer({
                   onClick={() => setLayoutOwner(userId)}
                 >
                   Εξατομίκευση καρτέλας
+                </Button>
+              )}
+              {company && canViewFloorPlans && (
+                <Button
+                  size="compact-sm"
+                  variant="outline"
+                  className={classes.outlineAction}
+                  onClick={() => setFloorPlanCompany(company.code)}
+                >
+                  Προβολή κάτοψης
                 </Button>
               )}
               {company && !readOnly && (
@@ -404,6 +423,9 @@ export function CompanyDrawer({
           </Drawer.Body>
         </Drawer.Content>
       </Drawer.Root>
+      {floorPlanOpen && (
+        <CompanyFloorPlanDialog hall={planLead?.row.hall ?? ''} onClose={() => setFloorPlanCompany(undefined)} />
+      )}
       {customizing && (
         <CompanyCardLayoutDialog
           layout={layout}

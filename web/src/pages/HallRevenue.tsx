@@ -12,7 +12,7 @@ export function HallRevenue({
 }: {
   leads: Lead[];
   year: number;
-  onOpenCompany: (code: number) => void;
+  onOpenCompany: (code: number, year: number) => void;
 }) {
   const rows = confirmedRevenue(leads, year);
   const missing = rows.flatMap((row) => row.missing);
@@ -64,7 +64,7 @@ export function HallRevenue({
           </Title>
           {missing.map((lead) => (
             <Group gap="xs" key={lead.id}>
-              <Anchor component="button" type="button" onClick={() => onOpenCompany(lead.code)}>
+              <Anchor component="button" type="button" onClick={() => onOpenCompany(lead.code, year)}>
                 {lead.companyName}
               </Anchor>
               <Text size="sm" c="dimmed">

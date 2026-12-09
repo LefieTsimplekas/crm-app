@@ -26,7 +26,7 @@ async function createSamplePlan() {
     .getBlob();
 }
 
-export function DemoFloorPlans() {
+export function DemoFloorPlans({ viewerOnly = false }: { viewerOnly?: boolean }) {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -51,7 +51,7 @@ export function DemoFloorPlans() {
 
   return (
     <Stack>
-      <Title order={2}>Κατόψεις</Title>
+      {!viewerOnly && <Title order={2}>Κατόψεις</Title>}
       <Group>
         <Button loading={busy} onClick={() => void open()}>
           Προβολή ενδεικτικής κάτοψης

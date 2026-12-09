@@ -32,7 +32,7 @@ const groups: { value: SourceGrouping; label: string }[] = [
   { value: 'channel', label: 'Κανάλι' },
 ];
 
-export function SummaryPage({ onOpenCompany }: { onOpenCompany: (code: number) => void }) {
+export function SummaryPage({ onOpenCompany }: { onOpenCompany: (code: number, year: number) => void }) {
   const { state, error, data, derived } = useData();
   const [trackingYear] = usePref('year', 0);
   const [selectedYear, setYear] = useState<number>();

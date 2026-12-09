@@ -18,7 +18,7 @@ const textColumn = (label: string, get: (action: Action) => string): Column<Acti
   sortValue: (action) => get(action) || null,
 });
 
-export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) => void }) {
+export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number, year?: number) => void }) {
   const { state, error, data, derived } = useData();
   const [year, setYear] = useState('');
   const [handler, setHandler] = useState('');
@@ -48,7 +48,7 @@ export function HistoryPage({ onOpenCompany }: { onOpenCompany: (code: number) =
     })
     .sort((a, b) => b.day - a.day || b.id - a.id);
   const companyAction = (action: Action) =>
-    derived.companies.has(action.code) ? () => onOpenCompany(action.code) : undefined;
+    derived.companies.has(action.code) ? () => onOpenCompany(action.code, action.year || undefined) : undefined;
   const columns: Column<Action>[] = [
     {
       key: 'Ημερομηνία',

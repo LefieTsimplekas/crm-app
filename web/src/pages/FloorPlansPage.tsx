@@ -1,7 +1,20 @@
-import { Alert, Button, Group, Loader, NativeSelect, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Button,
+  Group,
+  Loader,
+  NativeSelect,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { loadFloorPlanAccess } from '../data/floorPlans';
 import { supabase } from '../data/supabase';
+import { floorPlanForHall } from '../domain/floorPlans';
 import classes from './FloorPlansPage.module.css';
 
 type Plan = { status: 'loading' | 'unavailable' } | { status: 'ready'; url: string; object: string };
@@ -19,10 +32,16 @@ function fileNameFromLink(link: string) {
   }
 }
 
-export function FloorPlansPage() {
+export function FloorPlansPage({
+  viewerOnly = false,
+  initialHall = '',
+}: {
+  viewerOnly?: boolean;
+  initialHall?: string;
+}) {
   const [access, setAccess] = useState<Awaited<ReturnType<typeof loadFloorPlanAccess>>>();
   const [showHidden, setShowHidden] = useState(false);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState<string>();
   const [adding, setAdding] = useState(false);
   const [link, setLink] = useState('');
   const [fileName, setFileName] = useState('');
@@ -32,7 +51,7 @@ export function FloorPlansPage() {
   const [revision, setRevision] = useState(0);
   const [plan, setPlan] = useState<Plan>({ status: 'loading' });
 
-  const canManage = access?.canManage ?? false;
+  const canManage = !viewerOnly && (access?.canManage ?? false);
   const legacy = access?.legacy;
   const listed = (access?.entries ?? []).filter(
     (row) => !row.archived_at && (row.published || (canManage && showHidden)),
@@ -41,9 +60,14 @@ export function FloorPlansPage() {
     ...(legacy === 'visible' || (legacy === 'hidden' && canManage && showHidden)
       ? [{ value: 'hall13', label: legacy === 'hidden' ? 'Hall 13 (κρυφή)' : 'Hall 13' }]
       : []),
-    ...listed.map((item) => ({ value: item.id, label: item.title + (item.published ? '' : ' (κρυφή)') })),
+    ...listed.map((item) => ({
+      value: item.id,
+      label: item.title + (item.published ? '' : ' (κρυφή)'),
+      fileName: item.file_name,
+    })),
   ];
-  const active = choices.some((item) => item.value === selected) ? selected : choices[0]?.value;
+  const fallback = viewerOnly ? floorPlanForHall(initialHall, choices) : choices[0]?.value;
+  const active = choices.some((item) => item.value === selected) || selected === '' ? selected : fallback;
   const entry = listed.find((item) => item.id === active);
   const object = active === 'hall13' ? 'hall-13.pdf' : entry?.synced_at ? 'catalog/' + entry.id + '.pdf' : '';
 
@@ -51,7 +75,10 @@ export function FloorPlansPage() {
     let stopped = false;
     void loadFloorPlanAccess()
       .then((data) => {
-        if (!stopped) setAccess(data);
+        if (!stopped) {
+          setAccess(data);
+          if (viewerOnly) setMessage('');
+        }
       })
       .catch(() => {
         if (!stopped) setMessage('Δεν φορτώθηκε ο κατάλογος κατόψεων.');
@@ -59,7 +86,7 @@ export function FloorPlansPage() {
     return () => {
       stopped = true;
     };
-  }, [revision]);
+  }, [revision, viewerOnly]);
 
   useEffect(() => {
     let stopped = false;
@@ -134,14 +161,14 @@ export function FloorPlansPage() {
   return (
     <Stack gap="sm">
       <Group justify="space-between">
-        <Title order={2}>Κατόψεις</Title>
+        {!viewerOnly && <Title order={2}>Κατόψεις</Title>}
         <Group>
           {canManage && (
             <Button variant="default" onClick={() => setAdding((previous) => !previous)}>
               Προσθήκη από OneDrive
             </Button>
           )}
-          <Button variant="default" onClick={refresh}>
+          <Button variant="default" size={viewerOnly ? 'xs' : undefined} onClick={refresh}>
             Ανανέωση κάτοψης
           </Button>
         </Group>
@@ -183,6 +210,7 @@ export function FloorPlansPage() {
           </Stack>
         </form>
       )}
+      {viewerOnly && !access && !message && <Loader aria-label="Φόρτωση καταλόγου κατόψεων" />}
       {message && <Alert role="alert">{message}</Alert>}
       {canManage && (
         <Switch
@@ -201,9 +229,10 @@ export function FloorPlansPage() {
           value={active}
           onChange={(event) => {
             setSelected(event.currentTarget.value);
-            refresh();
+            if (viewerOnly) setPlan({ status: 'loading' });
+            else refresh();
           }}
-          data={choices}
+          data={viewerOnly ? [{ value: '', label: 'Διάλεξε κάτοψη' }, ...choices] : choices}
         />
       )}
       {access && !choices.length && <Alert>Δεν υπάρχουν διαθέσιμες κατόψεις για τον λογαριασμό σου.</Alert>}
@@ -216,7 +245,14 @@ export function FloorPlansPage() {
       )}
       {object && plan.status === 'ready' && plan.object === object && (
         <>
-          <Text fw={600}>{entry?.title ?? 'Hall 13'}</Text>
+          <Group justify="space-between">
+            <Text fw={600}>{entry?.title ?? 'Hall 13'}</Text>
+            {viewerOnly && (
+              <Anchor href={plan.url} target="_blank" rel="noopener noreferrer" size="sm">
+                Άνοιγμα PDF
+              </Anchor>
+            )}
+          </Group>
           <iframe className={classes.viewer} src={plan.url} title={entry?.title ?? 'Κάτοψη Hall 13 (PDF)'} />
         </>
       )}
