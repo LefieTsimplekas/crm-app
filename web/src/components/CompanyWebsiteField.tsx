@@ -1,34 +1,6 @@
 import { Anchor, Button, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
-import { supabase } from '../data/supabase';
-import { companyWebsite } from '../domain/companyWebsite';
-
-const messages: Record<string, string> = {
-  missing_secret: 'Λείπει η ρύθμιση Tavily ή Groq στο Supabase.',
-  tavily_limit: 'Έφτασες στο όριο του Tavily. Έλεγξε τη διαθέσιμη χρήση στον λογαριασμό Tavily.',
-  groq_limit: 'Το Groq έφτασε προσωρινά στο όριο χρήσης. Δοκίμασε αργότερα.',
-  read_only: 'Η εύρεση ιστοτόπου είναι διαθέσιμη σε χρήστες με δικαίωμα επεξεργασίας.',
-  not_authenticated: 'Συνδέσου ξανά στο CRM για να κάνεις αναζήτηση.',
-  timeout: 'Η αναζήτηση καθυστέρησε. Δοκίμασε ξανά.',
-};
-const lookupFailed = 'Η αναζήτηση ιστοτόπου δεν ολοκληρώθηκε.';
-
-async function suggestWebsite(name: string, country: string) {
-  const { data, error } = await supabase.functions.invoke<{ website: string | null }>('suggest-website', {
-    body: { name, country },
-  });
-  if (error) {
-    const response = error.context as Response | undefined;
-    if (response?.status === 404)
-      throw new Error('Η λειτουργία εύρεσης ιστοτόπου δεν έχει ενεργοποιηθεί στο Supabase.');
-    const body = await response?.json().catch(() => null);
-    const code = typeof body?.error === 'string' ? body.error : '';
-    throw new Error(Object.hasOwn(messages, code) ? messages[code] : lookupFailed);
-  }
-  return typeof data?.website === 'string' && /^https?:\/\//i.test(data.website)
-    ? (companyWebsite(data.website) ?? null)
-    : null;
-}
+import { lookupFailed, suggestWebsite } from '../data/websiteSuggestions';
 
 export function CompanyWebsiteField({ name, initial, disabled }: { name: string; initial: string; disabled: boolean }) {
   const [website, setWebsite] = useState(initial);
