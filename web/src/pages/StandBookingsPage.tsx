@@ -15,7 +15,7 @@ export function StandBookingsPage({
   revision,
   readOnly,
 }: {
-  onOpenCompany: (code: number) => void;
+  onOpenCompany: (code: number, year: number) => void;
   revision: number;
   readOnly: boolean;
 }) {
@@ -164,7 +164,7 @@ export function StandBookingsPage({
                     <Table.Td>{row.stand}</Table.Td>
                     <Table.Td>
                       {code !== undefined ? (
-                        <Anchor component="button" type="button" onClick={() => onOpenCompany(code)}>
+                        <Anchor component="button" type="button" onClick={() => onOpenCompany(code, year)}>
                           {row.company}
                         </Anchor>
                       ) : (

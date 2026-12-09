@@ -65,7 +65,7 @@ export function TrackingPage({
   filters,
   onFiltersChange,
 }: {
-  onOpenCompany: (code: number) => void;
+  onOpenCompany: (code: number, year: number) => void;
   onQuickAction?: (code: number, year: number) => void;
   filters: TrackingTabFilters;
   onFiltersChange: (changes: Partial<TrackingTabFilters>) => void;
@@ -123,7 +123,10 @@ export function TrackingPage({
                 ...c,
                 render: (r: TrackingRow) =>
                   r.lead.company ? (
-                    <UnstyledButton className={classes.companyName} onClick={() => onOpenCompany(r.lead.code)}>
+                    <UnstyledButton
+                      className={classes.companyName}
+                      onClick={() => onOpenCompany(r.lead.code, r.lead.year)}
+                    >
                       {r.lead.companyName}
                     </UnstyledButton>
                   ) : (
@@ -321,7 +324,7 @@ export function TrackingPage({
                 }
               : undefined
           }
-          rowAction={(r) => (r.lead.company ? () => onOpenCompany(r.lead.code) : undefined)}
+          rowAction={(r) => (r.lead.company ? () => onOpenCompany(r.lead.code, r.lead.year) : undefined)}
           rowStyle={(r) => (r.lead.open && rowBg[r.signal] ? { background: rowBg[r.signal] } : undefined)}
         />
       )}
