@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Drawer, Group } from '@mantine/core';
+import { Anchor, Badge, Button, Drawer, Group, Paper, Text } from '@mantine/core';
 import { Fragment, useState, type ReactNode } from 'react';
 import { notifications } from '@mantine/notifications';
 import { useCompanyCardLayout } from '../data/prefs';
@@ -87,7 +87,7 @@ export function CompanyDrawer({
   const website = companyWebsite(company?.row.website);
   const leads = [...(company?.leads ?? [])].sort((a, b) => b.year - a.year);
   const floorPlanOpen = opened && canViewFloorPlans && company != null && floorPlanCompany === company.code;
-  const planLead = leadYear === undefined ? leads[0] : leads.find((lead) => lead.year === leadYear);
+  const selectedLead = leadYear === undefined ? leads[0] : leads.find((lead) => lead.year === leadYear);
   const actions = [...(company?.actions ?? [])].sort((a, b) => b.day - a.day || b.id - a.id);
 
   const closeForm = () => setEditing(null);
@@ -137,25 +137,8 @@ export function CompanyDrawer({
                   Εξατομίκευση καρτέλας
                 </Button>
               )}
-              {company && canViewFloorPlans && (
-                <Button
-                  size="compact-sm"
-                  variant="outline"
-                  className={classes.outlineAction}
-                  onClick={() => setFloorPlanCompany(company.code)}
-                >
-                  Προβολή κάτοψης
-                </Button>
-              )}
               {company && !readOnly && (
                 <Group gap="xs" className={classes.drawerActions}>
-                  <Button
-                    size="compact-sm"
-                    className={classes.addAction}
-                    onClick={() => setEditing({ code: company.code, kind: 'action' })}
-                  >
-                    + Ενέργεια
-                  </Button>
                   <Button
                     size="compact-sm"
                     variant="outline"
@@ -210,6 +193,53 @@ export function CompanyDrawer({
             <Drawer.CloseButton aria-label="Κλείσιμο καρτέλας εταιρείας" />
           </Drawer.Header>
           <Drawer.Body>
+            {company && (
+              <Paper component="section" withBorder radius="md" p="sm" mb="md" aria-label="Σύνοψη lead">
+                <Text component="h3" fw={700} size="md" mb="xs">
+                  {selectedLead
+                    ? `Lead ${selectedLead.year || '—'}`
+                    : leadYear
+                      ? `Κανένα lead για το ${leadYear}`
+                      : 'Κανένα lead'}
+                </Text>
+                {selectedLead && (
+                  <dl className={classes.grid}>
+                    <Field label="Χειριστής">{selectedLead.handler || '—'}</Field>
+                    <Field label="Πορεία ενδιαφέροντος">{selectedLead.stage || '—'}</Field>
+                    <Field label="Hall / Stand">
+                      {[selectedLead.row.hall, selectedLead.row.stand].filter(Boolean).join(' · ') || '—'}
+                    </Field>
+                  </dl>
+                )}
+                <Group gap="xs" mt={selectedLead ? 'sm' : undefined}>
+                  {!readOnly && (
+                    <Button
+                      size="compact-sm"
+                      onClick={() => setEditing({ code: company.code, kind: 'action', year: selectedLead?.year })}
+                    >
+                      + Νέα ενέργεια
+                    </Button>
+                  )}
+                  {website && (
+                    <Button
+                      component="a"
+                      href={website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      size="compact-sm"
+                      variant="default"
+                    >
+                      Ιστότοπος
+                    </Button>
+                  )}
+                  {canViewFloorPlans && (
+                    <Button size="compact-sm" variant="default" onClick={() => setFloorPlanCompany(company.code)}>
+                      Προβολή κάτοψης
+                    </Button>
+                  )}
+                </Group>
+              </Paper>
+            )}
             {company ? (
               orderedSections(layout.sections, {
                 Στοιχεία: (
@@ -424,7 +454,7 @@ export function CompanyDrawer({
         </Drawer.Content>
       </Drawer.Root>
       {floorPlanOpen && (
-        <CompanyFloorPlanDialog hall={planLead?.row.hall ?? ''} onClose={() => setFloorPlanCompany(undefined)} />
+        <CompanyFloorPlanDialog hall={selectedLead?.row.hall ?? ''} onClose={() => setFloorPlanCompany(undefined)} />
       )}
       {customizing && (
         <CompanyCardLayoutDialog

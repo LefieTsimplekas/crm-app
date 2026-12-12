@@ -1,4 +1,15 @@
-import { Badge, Button, Checkbox, Collapse, NativeSelect, Paper, TextInput, UnstyledButton } from '@mantine/core';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Collapse,
+  NativeSelect,
+  Paper,
+  Text,
+  TextInput,
+  UnstyledButton,
+  VisuallyHidden,
+} from '@mantine/core';
 import { IconChevronDown, IconSearch } from '@tabler/icons-react';
 import type { CSSProperties } from 'react';
 import { notifications } from '@mantine/notifications';
@@ -126,17 +137,29 @@ export function TrackingPage({
           c.key === 'Εταιρεία'
             ? {
                 ...c,
-                render: (r: TrackingRow) =>
-                  r.lead.company ? (
-                    <UnstyledButton
-                      className={classes.companyName}
-                      onClick={() => onOpenCompany(r.lead.code, r.lead.year)}
-                    >
-                      {r.lead.companyName}
-                    </UnstyledButton>
-                  ) : (
-                    c.render(r)
-                  ),
+                render: (r: TrackingRow) => {
+                  const location = [r.lead.row.hall, r.lead.row.stand].filter(Boolean).join(' · ');
+                  return (
+                    <>
+                      {r.lead.company ? (
+                        <UnstyledButton
+                          className={classes.companyName}
+                          onClick={() => onOpenCompany(r.lead.code, r.lead.year)}
+                        >
+                          {r.lead.companyName}
+                        </UnstyledButton>
+                      ) : (
+                        c.render(r)
+                      )}
+                      {location && (
+                        <Text size="xs" c="dimmed" mt={3}>
+                          <VisuallyHidden>Hall / Stand </VisuallyHidden>
+                          {location}
+                        </Text>
+                      )}
+                    </>
+                  );
+                },
               }
             : c,
         ),
@@ -336,6 +359,7 @@ export function TrackingPage({
       ) : (
         <DataTable<TrackingRow>
           id="trk"
+          pinnedColumn="Εταιρεία"
           caption={`Παρακολούθηση leads ${year}`}
           columns={columns}
           filterState={{ values: columnValues, onChange: (values) => onFiltersChange({ columnValues: values }) }}
@@ -359,7 +383,10 @@ export function TrackingPage({
               : undefined
           }
           rowAction={(r) => (r.lead.company ? () => onOpenCompany(r.lead.code, r.lead.year) : undefined)}
-          rowStyle={(r) => (r.lead.open && rowBg[r.signal] ? { background: rowBg[r.signal] } : undefined)}
+          rowStyle={(r) => {
+            const background = r.lead.open ? rowBg[r.signal] : undefined;
+            return background ? ({ background, '--crm-table-row-bg': background } as CSSProperties) : undefined;
+          }}
         />
       )}
     </div>
