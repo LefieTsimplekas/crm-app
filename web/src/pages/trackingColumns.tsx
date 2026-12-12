@@ -1,4 +1,4 @@
-import { Group, Text } from '@mantine/core';
+import { Badge, Group, Text } from '@mantine/core';
 import type { Column } from '../components/DataTable';
 import { Emails } from '../components/Emails';
 import { countryOf } from '../domain/countries';
@@ -62,12 +62,32 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
     ),
   }),
   col('Χειριστής', (r) => r.lead.handler, { minWidth: 130, maxWidth: 220 }),
-  col('Πορεία', (r) => r.lead.stage, { minWidth: 130, maxWidth: 220 }),
+  col('Πορεία', (r) => r.lead.stage, {
+    minWidth: 130,
+    maxWidth: 220,
+    render: ({ lead }) =>
+      lead.stage ? (
+        <Badge
+          variant="light"
+          color={lead.won ? 'green' : lead.open ? undefined : 'gray'}
+          size="sm"
+          styles={{ root: { height: 'auto', paddingBlock: 3, textTransform: 'none' }, label: { whiteSpace: 'normal' } }}
+        >
+          {lead.stage}
+        </Badge>
+      ) : (
+        '—'
+      ),
+  }),
   col('Χορηγία', (r) => r.lead.sponsor, { minWidth: 110 }),
   col('Τελευταία επαφή', (r) => r.lead.lastDay || null, {
     noWrap: true,
     filterValue: (r) => formatDay(r.lead.lastDay),
-    render: (r) => formatDay(r.lead.lastDay),
+    render: (r) => (
+      <Text size="sm" fw={r.lead.lastDay ? 600 : 400} c={r.lead.lastDay ? undefined : 'dimmed'}>
+        {formatDay(r.lead.lastDay) || 'Καμία επαφή'}
+      </Text>
+    ),
   }),
   col('Τι έγινε τελευταία', (r) => r.lead.lastDescription, { minWidth: 220, maxWidth: 420 }),
   col('Επαφή', (r) => r.lead.company?.person, { minWidth: 130, maxWidth: 220 }),

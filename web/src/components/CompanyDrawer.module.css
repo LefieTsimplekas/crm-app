@@ -162,16 +162,6 @@
   outline-color: var(--crm-header-accent);
 }
 
-.addAction {
-  background: var(--crm-header-accent);
-  color: #0d2b25;
-}
-
-.addAction:hover {
-  background: var(--crm-header-text-muted);
-  color: #0d2b25;
-}
-
 .editAction {
   float: inline-end;
   margin-inline-start: var(--mantine-spacing-xs);

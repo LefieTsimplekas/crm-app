@@ -33,6 +33,7 @@ interface Props<T> {
   pagination?: { page: number; size: number; onChange: (page: number) => void };
   rowAction?: (row: T) => (() => void) | undefined;
   rowStyle?: (row: T) => CSSProperties | undefined;
+  pinnedColumn?: string;
   /** στήλη στην αρχή κάθε γραμμής (π.χ. κουμπιά), χωρίς ταξινόμηση */
   leading?: { label: string; render: (row: T) => ReactNode };
 }
@@ -46,11 +47,15 @@ export function DataTable<T>({
   rows,
   rowKey,
   rowStyle,
+  pinnedColumn,
   leading,
   rowAction,
   filterState,
   pagination,
 }: Props<T>) {
+  const pinned = columns.find((column) => column.key === pinnedColumn);
+  const remainingColumns = pinned ? columns.filter((column) => column !== pinned) : columns;
+  const displayColumns = [...(pinned ? [pinned] : []), ...(leading ? [null] : []), ...remainingColumns];
   const [localValues, setLocalValues] = useState<ColumnValues>({});
   const values = filterState?.values ?? localValues;
   const setValues = filterState?.onChange ?? setLocalValues;
@@ -134,6 +139,10 @@ export function DataTable<T>({
   };
   const cellStyle = (c: Column<T>): CSSProperties => {
     const w = widthOf(c.key);
+    if (c === pinned) {
+      const width = `min(${Math.max(w ?? c.minWidth ?? 180, 112)}px, 42vw, 320px)`;
+      return { width, minWidth: width, maxWidth: width, overflowWrap: 'anywhere' };
+    }
     return w
       ? { width: w, minWidth: w, maxWidth: w, overflowWrap: 'anywhere', whiteSpace: 'normal' }
       : { minWidth: c.minWidth, maxWidth: c.maxWidth, whiteSpace: c.noWrap ? 'nowrap' : undefined };
@@ -160,18 +169,21 @@ export function DataTable<T>({
           <VisuallyHidden component="caption">{caption}</VisuallyHidden>
           <Table.Thead>
             <Table.Tr>
-              {leading && (
-                <Table.Th>
-                  <VisuallyHidden>{leading.label}</VisuallyHidden>
-                </Table.Th>
-              )}
-              {columns.map((c) => {
+              {displayColumns.map((c) => {
+                if (c === null) {
+                  return (
+                    <Table.Th key="leading">
+                      <VisuallyHidden>{leading?.label}</VisuallyHidden>
+                    </Table.Th>
+                  );
+                }
                 const active = sort?.key === c.key;
                 return (
                   <Table.Th
                     key={c.key}
                     style={{ ...cellStyle(c), textAlign: c.align }}
                     className={classes.th}
+                    data-pinned={c === pinned || undefined}
                     aria-sort={active ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
                   >
                     <div className={classes.columnHeading}>
@@ -246,16 +258,22 @@ export function DataTable<T>({
                     })
                   }
                 >
-                  {leading && <Table.Td style={{ whiteSpace: 'nowrap' }}>{leading.render(r)}</Table.Td>}
-                  {columns.map((c) => (
-                    <Table.Td
-                      key={c.key}
-                      className={c.label === 'Εταιρεία' ? classes.companyCell : undefined}
-                      style={{ ...cellStyle(c), textAlign: c.align }}
-                    >
-                      {c.render(r)}
-                    </Table.Td>
-                  ))}
+                  {displayColumns.map((c) =>
+                    c === null ? (
+                      <Table.Td key="leading" style={{ whiteSpace: 'nowrap' }}>
+                        {leading?.render(r)}
+                      </Table.Td>
+                    ) : (
+                      <Table.Td
+                        key={c.key}
+                        className={c.key === 'Εταιρεία' ? classes.companyCell : undefined}
+                        data-pinned={c === pinned || undefined}
+                        style={{ ...cellStyle(c), textAlign: c.align }}
+                      >
+                        {c.render(r)}
+                      </Table.Td>
+                    ),
+                  )}
                 </Table.Tr>
               );
             })}
