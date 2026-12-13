@@ -13,6 +13,7 @@ import { store } from './data/store';
 import { flushTraffic, supabase, trackTrafficFor } from './data/supabase';
 import { useData } from './data/useData';
 import { CompanyDrawer } from './components/CompanyDrawer';
+import { CrmHelpChat } from './components/CrmHelpChat';
 import { CreateCompanyItem, type CompanyItemRequest } from './components/CreateCompanyItem';
 import { ExcelImportDialog } from './components/ExcelImportDialog';
 import { OfferForm } from './components/OfferForm';
@@ -282,6 +283,7 @@ export function App() {
           }}
         />
       )}
+      <CrmHelpChat key={session.user.id} readOnly={readOnly} />
       <CompanyDrawer
         userId={session.user.id}
         readOnly={readOnly}

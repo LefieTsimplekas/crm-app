@@ -1,0 +1,77 @@
+.dock {
+  position: fixed;
+  z-index: 99;
+  inset-inline-end: max(var(--mantine-spacing-md), env(safe-area-inset-right));
+  inset-block-end: max(var(--mantine-spacing-md), env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  gap: var(--mantine-spacing-xs);
+}
+
+.launcher {
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 2 * var(--mantine-spacing-md)));
+  height: min(485px, calc(100dvh - 92px));
+  min-height: 0;
+  overflow: hidden;
+  background: var(--mantine-color-body);
+}
+
+.header,
+.composer {
+  flex: none;
+  padding: var(--mantine-spacing-sm);
+}
+
+.composer {
+  border-block-end: 1px solid var(--mantine-color-default-border);
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--mantine-spacing-sm);
+}
+
+.suggestion {
+  height: auto;
+  min-height: 34px;
+  padding-block: var(--mantine-spacing-xs);
+  justify-content: flex-start;
+  text-align: start;
+  font-weight: 500;
+}
+
+.suggestionLabel {
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.question,
+.answer {
+  max-width: 95%;
+  padding: var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-md);
+  overflow-wrap: anywhere;
+}
+
+.question {
+  align-self: flex-end;
+  background: var(--mantine-color-brand-light);
+}
+
+.answer {
+  align-self: flex-start;
+  background: var(--crm-surface);
+}
+
+.allQuestions {
+  align-self: flex-start;
+}
