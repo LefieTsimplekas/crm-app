@@ -1,4 +1,5 @@
 import type { ColumnValues } from './columnFilters';
+import { listValues } from './derive';
 import { hallKey } from './stands';
 import type { Lead } from './types';
 import { fold, handlerParts, norm } from './text';
@@ -25,6 +26,16 @@ export interface TrackingFilter {
 export type TrackingView = TrackingFilter & { name: string; columnValues: ColumnValues; columns: string[] };
 export const ALL = 'Όλοι';
 export const NO_HANDLER = 'Χωρίς χειριστή';
+
+export function trackingYears(leads: Lead[], lists: Record<string, string[]>) {
+  return [
+    ...new Set([...listValues(lists, 'Χρονιά').map(Number), ...leads.map((lead) => lead.year)].filter(Boolean)),
+  ].sort((a, b) => a - b);
+}
+
+export function trackingYear(leads: Lead[], preferredYear?: number) {
+  return preferredYear || leads.reduce((latest, lead) => Math.max(latest, lead.year), 0) || new Date().getFullYear();
+}
 
 export function signalOf(lead: Lead, today: number, orange: number, red: number): Omit<TrackingRow, 'lead'> {
   const days = lead.lastDay ? today - lead.lastDay : null;

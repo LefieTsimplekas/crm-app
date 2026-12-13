@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { CompanyCardLayout } from '../domain/companyCardLayout';
+import type { TableSort } from '../domain/columnFilters';
 import type { MatrixColumns, ReportPreferences } from '../domain/reportMetrics';
 import type { TrackingView } from '../domain/tracking';
 import { supabase } from './supabase';
@@ -11,7 +12,7 @@ import { supabase } from './supabase';
 export interface Prefs {
   cols?: string[];
   companyCardLayout?: CompanyCardLayout;
-  sorts?: Record<string, { key: string; dir: 1 | -1 }>;
+  sorts?: Record<string, TableSort>;
   widths?: Record<string, Record<string, number>>;
   year?: number;
   handler?: string;
@@ -149,19 +150,19 @@ const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
 };
-const snapshot = () => prefs;
+export const getPrefs = () => prefs;
 
 export function usePref<K extends keyof Prefs>(
   k: K,
   fallback: NonNullable<Prefs[K]>,
 ): [NonNullable<Prefs[K]>, (v: NonNullable<Prefs[K]>) => void] {
-  const all = useSyncExternalStore(subscribe, snapshot);
+  const all = useSyncExternalStore(subscribe, getPrefs);
   const set = useCallback((v: NonNullable<Prefs[K]>) => setPref(k, v), [k]);
   return [(all[k] ?? fallback) as NonNullable<Prefs[K]>, set];
 }
 
 export function useCompanyCardLayout(userId: string) {
-  const all = useSyncExternalStore(subscribe, snapshot);
+  const all = useSyncExternalStore(subscribe, getPrefs);
   const value = companyLayoutOwner === userId ? all.companyCardLayout : cachedCompanyLayout(userId);
 
   function setLayout(layout: CompanyCardLayout) {
