@@ -10,23 +10,29 @@ type Lead = {
 
 function BackendTest() {
   const [leads, setLeads] = useState<Lead[] | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}api/leads`)
       .then((response) => {
-        if (!response.ok) throw new Error('Η φόρτωση απέτυχε.');
+        if (response.status === 502) {
+          throw new Error(
+            'Έλεγξε το Project URL, το publishable key και τον πίνακα express_test_leads στο δοκιμαστικό Supabase.',
+          );
+        }
+        if (!response.ok) throw new Error('Έλεγξε αν τρέχει ο Express στη θύρα 3000.');
         return response.json();
       })
       .then((data: Lead[]) => setLeads(data))
-      .catch(() => setError(true));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Η φόρτωση των leads απέτυχε.'));
   }, []);
 
   return (
     <main>
       <h1>Leads από τον Express</h1>
-      {error && <p>Η φόρτωση απέτυχε. Έλεγξε αν τρέχει ο Express.</p>}
+      {error && <p role="alert">{error}</p>}
       {!error && leads === null && <p>Φόρτωση…</p>}
+      {leads?.length === 0 && <p>Δεν υπάρχουν δοκιμαστικά leads.</p>}
       <ul>
         {leads?.map((lead) => (
           <li key={lead.id}>

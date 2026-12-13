@@ -59,6 +59,21 @@ npm test
 npm run build
 ```
 
+## Τοπική δοκιμή React → Express → Supabase
+
+1. Στο Supabase άνοιξε ένα ξεχωριστό δοκιμαστικό project με ενεργό **Data API**. Στο **SQL Editor** άνοιξε **New query**, επικόλλησε ολόκληρο το [`db/express_test_leads.sql`](db/express_test_leads.sql) και πάτησε **Run**. Δημιουργούνται τα δύο φανταστικά leads στον πίνακα `express_test_leads`. Το publishable key επιτρέπει ανάγνωση του πίνακα χωρίς σύνδεση χρήστη, οπότε χρησιμοποίησε αποκλειστικά φανταστικά δεδομένα.
+2. Σε PowerShell, από τον κεντρικό φάκελο `crm-app`, ετοίμασε τον Express με Node.js 22.
+
+   ```powershell
+   cd server
+   npm ci
+   Copy-Item .env.example .env
+   code .env
+   ```
+
+   Στο `server/.env` βάλε το **Project URL** από **Connect** στο `TEST_SUPABASE_URL` και το **Publishable key** από **Settings → API Keys** στο `TEST_SUPABASE_PUBLISHABLE_KEY`. Το αρχείο `.env` αγνοείται από το Git. Έπειτα τρέξε `npm start` στο ίδιο τερματικό.
+3. Σε δεύτερο PowerShell, από τον κεντρικό φάκελο `crm-app`, τρέξε `cd web`, `npm ci` και `npm run dev`. Άνοιξε τη σελίδα [`/crm-app/backend-test.html`](http://localhost:5173/crm-app/backend-test.html) στη θύρα που εμφανίζει το Vite. Θα εμφανιστούν οι εταιρείες **Demo Solar** και **Demo Recycling**.
+
 ## Δοκιμαστική έκδοση
 
 Η διαδρομή `/crm-app/demo/` ανοίγει χωρίς σύνδεση με φανταστικές εταιρείες και επαφές. Οι δοκιμαστικές εγγραφές αποθηκεύονται στη μνήμη της καρτέλας και επανέρχονται με την ανανέωση. Οι προτιμήσεις του demo αποθηκεύονται χωριστά στον browser. Η έκδοση χρησιμοποιεί τοπικό προσαρμογέα δεδομένων, χωρίς σύνδεση με Supabase, αποστολή email ή συγχρονισμό κατόψεων. Η κάτοψη που προβάλλεται είναι ενδεικτική.
