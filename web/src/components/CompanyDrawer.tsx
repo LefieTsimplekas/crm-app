@@ -6,6 +6,7 @@ import { store } from '../data/store';
 import { normalizeCompanyCardLayout } from '../domain/companyCardLayout';
 import { companyWebsite } from '../domain/companyWebsite';
 import { countryOf } from '../domain/countries';
+import type { OfferVersion } from '../domain/offerVersions';
 import { formatDay } from '../domain/text';
 import type { ActionRow, Company, ContactRow, LeadRow } from '../domain/types';
 import { ActionForm } from './ActionForm';
@@ -17,6 +18,7 @@ import { ContactForm } from './ContactForm';
 import { Emails } from './Emails';
 import { MergeCompanyDialog } from './MergeCompanyDialog';
 import { OfferForm } from './OfferForm';
+import { OfferHistory } from './OfferHistory';
 import { StandBookingDialog } from './StandBookingDialog';
 import { LeadForm } from './LeadForm';
 import { RemoveCompanyItemDialog, type CompanyItemToRemove } from './RemoveCompanyItemDialog';
@@ -27,7 +29,7 @@ type Editor =
   | { code: number; kind: 'contact'; contact?: ContactRow }
   | { code: number; kind: 'action'; action?: ActionRow; year?: number }
   | { code: number; kind: 'booking'; lead: LeadRow }
-  | { code: number; kind: 'offer'; lead: LeadRow }
+  | { code: number; kind: 'offer'; lead: LeadRow; version?: OfferVersion }
   | { code: number; kind: 'lead'; lead?: LeadRow }
   | { code: number; kind: 'company' | 'rename' | 'merge' }
   | { code: number; kind: 'remove'; item: CompanyItemToRemove };
@@ -75,6 +77,7 @@ export function CompanyDrawer({
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<Editor | null>(null);
+  const [history, setHistory] = useState<{ code: number; leadId: number }>();
   const [floorPlanCompany, setFloorPlanCompany] = useState<number>();
   const [layoutOwner, setLayoutOwner] = useState<string>();
   const customizing = opened && layoutOwner === userId;
@@ -86,6 +89,8 @@ export function CompanyDrawer({
   const link = company?.row.files_link;
   const website = companyWebsite(company?.row.website);
   const leads = [...(company?.leads ?? [])].sort((a, b) => b.year - a.year);
+  const historyLead =
+    opened && company?.code === history?.code ? leads.find((lead) => lead.id === history?.leadId) : undefined;
   const floorPlanOpen = opened && canViewFloorPlans && company != null && floorPlanCompany === company.code;
   const selectedLead = leadYear === undefined ? leads[0] : leads.find((lead) => lead.year === leadYear);
   const actions = [...(company?.actions ?? [])].sort((a, b) => b.day - a.day || b.id - a.id);
@@ -102,13 +107,14 @@ export function CompanyDrawer({
         opened={opened}
         onClose={() => {
           setEditing(null);
+          setHistory(undefined);
           setLayoutOwner(undefined);
           setFloorPlanCompany(undefined);
           onClose();
         }}
-        trapFocus={!activeEditor && !customizing && !floorPlanOpen}
-        closeOnEscape={!activeEditor && !customizing && !floorPlanOpen}
-        closeOnClickOutside={!activeEditor && !customizing && !floorPlanOpen}
+        trapFocus={!activeEditor && !customizing && !floorPlanOpen && !historyLead}
+        closeOnEscape={!activeEditor && !customizing && !floorPlanOpen && !historyLead}
+        closeOnClickOutside={!activeEditor && !customizing && !floorPlanOpen && !historyLead}
         position="right"
         size="min(640px, 100vw)"
         classNames={{
@@ -358,6 +364,14 @@ export function CompanyDrawer({
                               </Button>
                             </>
                           )}
+                          <Button
+                            variant="default"
+                            size="compact-sm"
+                            aria-label={`Ιστορικό προσφορών lead ${lead.year}`}
+                            onClick={() => setHistory({ code: company.code, leadId: lead.id })}
+                          >
+                            Ιστορικό προσφορών
+                          </Button>
                         </div>
                         <dl className={classes.grid}>
                           {orderedFields(
@@ -493,10 +507,27 @@ export function CompanyDrawer({
           onSaved={saved}
         />
       )}
+      {company && historyLead && (
+        <OfferHistory
+          key={historyLead.id}
+          leadId={historyLead.id}
+          year={historyLead.year}
+          onClose={() => setHistory(undefined)}
+          onCopy={
+            readOnly
+              ? undefined
+              : (version) => {
+                  setHistory(undefined);
+                  setEditing({ code: company.code, kind: 'offer', lead: historyLead.row, version });
+                }
+          }
+        />
+      )}
       {company && activeEditor?.kind === 'offer' && offerLead && (
         <OfferForm
           userId={userId}
           lead={offerLead}
+          version={activeEditor.version}
           seed={{
             company: company.name,
             hall: activeEditor.lead.hall ?? '',

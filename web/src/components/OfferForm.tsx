@@ -18,14 +18,8 @@ import { loadOfferBankDetails } from '../data/offerBankDetails';
 import { store } from '../data/store';
 import { supabase } from '../data/supabase';
 import type { LeadRow } from '../domain/types';
-import {
-  calculateOffer,
-  defaultPayment,
-  offerLines,
-  subsidizedSpaceRates,
-  type OfferLanguage,
-  type OfferNumbers,
-} from '../domain/offer';
+import { calculateOffer, defaultPayment, offerLines, subsidizedSpaceRates, type OfferNumbers } from '../domain/offer';
+import type { OfferPreferences, OfferSnapshot, OfferVersion } from '../domain/offerVersions';
 import { CompanyFormDialog } from './CompanyFormDialog';
 import classes from './DocumentTools.module.css';
 import './offerDocument.css';
@@ -34,16 +28,11 @@ import printStyles from './offerDocument.css?inline';
 
 export type OfferSeed = { company?: string; hall?: string; stand?: string; sqm?: number | string };
 
-type SavedOffer = Pick<OfferNumbers, 'prices' | 'registration' | 'vat'> & {
-  language: OfferLanguage;
-  valid: number | string;
-  payment: Partial<Record<OfferLanguage, string>>;
-};
 const demo = import.meta.env.MODE === 'demo';
 const storageKey = demo ? 'leadscrm:demo:offer' : 'leadscrm:offer-react';
 
-function preferences(): SavedOffer {
-  const defaults: SavedOffer = {
+function preferences(): OfferPreferences {
+  const defaults: OfferPreferences = {
     prices: Object.fromEntries(offerLines.map(([key, price]) => [key, price])),
     registration: 110,
     vat: 24,
@@ -52,7 +41,7 @@ function preferences(): SavedOffer {
     payment: defaultPayment,
   };
   try {
-    const saved: Partial<SavedOffer> = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+    const saved: Partial<OfferPreferences> = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
     return {
       ...defaults,
       ...saved,
@@ -85,27 +74,34 @@ export function OfferForm({
   userId,
   seed,
   lead,
+  version,
   onClose,
 }: {
   userId: string;
   seed: OfferSeed;
   lead?: LeadRow;
+  version?: OfferVersion;
   onClose: () => void;
 }) {
-  const [prefs, setPrefs] = useState(preferences);
-  const [company, setCompany] = useState(seed.company ?? '');
-  const [hall, setHall] = useState(seed.hall ?? '');
-  const [stand, setStand] = useState(seed.stand ?? '');
-  const [quantities, setQuantities] = useState<OfferNumbers['quantities']>({ s1: seed.sqm ?? '' });
-  const [subsidized, setSubsidized] = useState(false);
-  const [subsidizedSqm, setSubsidizedSqm] = useState<number | string>(seed.sqm ?? '');
-  const [manualDiscount, setManualDiscount] = useState(false);
-  const [discount, setDiscount] = useState<number | string>(0);
-  const [extraDiscount, setExtraDiscount] = useState<number | string>(0);
+  const snapshot = version?.snapshot;
+  const [prefs, setPrefs] = useState(() => snapshot?.prefs ?? preferences());
+  const [company, setCompany] = useState(snapshot?.company ?? seed.company ?? '');
+  const [hall, setHall] = useState(snapshot?.hall ?? seed.hall ?? '');
+  const [stand, setStand] = useState(snapshot?.stand ?? seed.stand ?? '');
+  const [quantities, setQuantities] = useState<OfferNumbers['quantities']>(
+    snapshot?.quantities ?? { s1: seed.sqm ?? '' },
+  );
+  const [subsidized, setSubsidized] = useState(snapshot?.subsidizedSqm !== undefined);
+  const [subsidizedSqm, setSubsidizedSqm] = useState<number | string>(snapshot?.subsidizedSqm ?? seed.sqm ?? '');
+  const [manualDiscount, setManualDiscount] = useState(snapshot?.discount !== undefined);
+  const [discount, setDiscount] = useState<number | string>(snapshot?.discount ?? 0);
+  const [extraDiscount, setExtraDiscount] = useState<number | string>(snapshot?.extraDiscount ?? 0);
   const [banks, setBanks] = useState(() => loadOfferBankDetails(userId));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const documentRef = useRef<HTMLElement>(null);
+  const versionAttempt = useRef<{ id: string; content: string } | null>(null);
+  const [savedVersion, setSavedVersion] = useState('');
   const totals = calculateOffer({
     ...prefs,
     quantities,
@@ -116,6 +112,17 @@ export function OfferForm({
   const agreedAmount = lead?.agreed_amount ?? null;
   const offerAmount = Number(totals.total.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 2 }));
   const usableAmount = offerAmount > 0 && offerAmount <= 9999999999.99;
+  const versionSnapshot: OfferSnapshot = {
+    company: company.trim(),
+    hall: hall.trim(),
+    stand: stand.trim(),
+    prefs,
+    quantities,
+    discount: manualDiscount ? discount : undefined,
+    subsidizedSqm: subsidized ? subsidizedSqm : undefined,
+    extraDiscount,
+  };
+  const versionContent = JSON.stringify(versionSnapshot);
   const spaceDiscountRows = [
     { ...totals.spaceDiscounts.indoor, label: 'Έκπτωση στεγασμένου χώρου', english: 'Indoor space discount' },
     { ...totals.spaceDiscounts.outdoor, label: 'Έκπτωση υπαίθριου χώρου', english: 'Outdoor space discount' },
@@ -169,6 +176,29 @@ export function OfferForm({
     }
   }
 
+  async function saveVersion() {
+    if (!lead || busy || !usableAmount || !versionSnapshot.company || savedVersion === versionContent) return;
+    const id = versionAttempt.current?.content === versionContent ? versionAttempt.current.id : crypto.randomUUID();
+    versionAttempt.current = { id, content: versionContent };
+    setError('');
+    setBusy(true);
+    try {
+      const { error } = await supabase
+        .from('offer_versions')
+        .upsert(
+          { id, lead_id: lead.id, amount: offerAmount, snapshot: versionSnapshot },
+          { onConflict: 'id', ignoreDuplicates: true },
+        );
+      if (error) throw error;
+      setSavedVersion(versionContent);
+      notifications.show({ message: `Η έκδοση προστέθηκε στο ιστορικό του lead ${lead.year}.`, color: 'green' });
+    } catch {
+      setError('Η έκδοση δεν αποθηκεύτηκε στο ιστορικό. Δοκιμάστε ξανά.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function exportOffer(action: 'save' | 'print') {
     if (!documentRef.current || busy) return;
     setError('');
@@ -200,7 +230,7 @@ export function OfferForm({
 
   return (
     <CompanyFormDialog
-      title="Οικονομική προσφορά"
+      title={version ? 'Νέα έκδοση οικονομικής προσφοράς' : 'Οικονομική προσφορά'}
       submitLabel="Αποθήκευση PDF"
       pending={busy}
       wide
@@ -387,6 +417,14 @@ export function OfferForm({
                 onClick={() => void saveLeadAmount()}
               >
                 {agreedAmount === null ? 'Καταχώριση ποσού στο lead' : 'Ενημέρωση ποσού lead'}
+              </Button>
+              <Button
+                type="button"
+                variant="light"
+                disabled={busy || !usableAmount || !versionSnapshot.company || savedVersion === versionContent}
+                onClick={() => void saveVersion()}
+              >
+                Αποθήκευση έκδοσης στο ιστορικό
               </Button>
             </>
           )}

@@ -39,6 +39,20 @@
   transition: transform 140ms ease;
 }
 
+.activeFilter {
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 28px;
+  padding-block: 2px;
+  text-transform: none;
+}
+
+.filterLabel {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 button[aria-expanded='true'] .chevron {
   transform: rotate(180deg);
 }
