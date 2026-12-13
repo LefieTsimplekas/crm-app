@@ -145,6 +145,16 @@ async function sendViaGmail(
   }).catch(() => null);
   const access = await authorization?.json().catch(() => null);
   if (!authorization?.ok || typeof access?.access_token !== "string") {
+    if (access?.error === "invalid_grant") {
+      return json({ error: "gmail_reauthorization_required" }, 502);
+    }
+    if (access?.error === "invalid_client" || access?.error === "unauthorized_client") {
+      return json({ error: "gmail_client_configuration" }, 502);
+    }
+    if (!authorization || authorization.status === 429 || authorization.status >= 500) {
+      return json({ error: "gmail_temporarily_unavailable" }, 503);
+    }
+    console.error("Report Gmail OAuth failed", authorization.status);
     return json({ error: "gmail_connection_failed" }, 502);
   }
 

@@ -18,6 +18,13 @@ const errors: Record<string, string> = {
   provider_error: 'Η υπηρεσία email απέρριψε την αποστολή. Ενημέρωσε τον διαχειριστή.',
   unknown_delivery: deliveryUnknown,
   gmail_connection_failed: 'Η σύνδεση με το Gmail απέτυχε. Ζήτησε από τον διαχειριστή να ελέγξει την εξουσιοδότηση.',
+  gmail_reauthorization_required:
+    'Η εξουσιοδότηση Gmail χρειάζεται ανανέωση. Ο διαχειριστής πρέπει να συνδέσει ξανά το Gmail αποστολής.',
+  gmail_client_configuration:
+    'Το Gmail απέρριψε τις ρυθμίσεις OAuth. Ο διαχειριστής πρέπει να ελέγξει το Client ID και το Client Secret.',
+  gmail_temporarily_unavailable: 'Η σύνδεση με το Gmail δεν ήταν διαθέσιμη. Δοκίμασε ξανά σε λίγο από την ίδια φόρμα.',
+  read_only: 'Ο λογαριασμός σου έχει πρόσβαση μόνο για ανάγνωση.',
+  access_unavailable: 'Ο έλεγχος δικαιωμάτων απέτυχε. Δοκίμασε ξανά σε λίγο.',
   delivery_unconfirmed: 'Η αποστολή μέσω Gmail δεν επιβεβαιώθηκε. Έλεγξε τα Απεσταλμένα στο Gmail πριν στείλεις ξανά.',
 };
 
@@ -74,7 +81,10 @@ function ReportEmailForm({
       if (sendError instanceof FunctionsHttpError) {
         const body = (await sendError.context.json().catch(() => null)) as { error?: string } | null;
         const status = sendError.context.status;
-        setError(errors[body?.error ?? ''] ?? (status === 404 ? errors.not_configured : deliveryUnknown));
+        setError(
+          errors[body?.error ?? ''] ??
+            (status === 404 ? errors.not_configured : status === 401 ? errors.not_authenticated : deliveryUnknown),
+        );
       } else if (sendError || !data?.id) {
         setError(deliveryUnknown);
       } else {

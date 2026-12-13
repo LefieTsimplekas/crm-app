@@ -15,6 +15,7 @@ const tables: Tables = {
   ),
   user_prefs: [],
   stand_bookings: [],
+  offer_versions: [],
 };
 const database = 'https://crm-demo.invalid';
 const createdAt = () => new Date().toISOString();
@@ -34,6 +35,8 @@ function insert(table: string, values: Row) {
 }
 
 function deleteCompany(code: unknown) {
+  const removedLeads = new Set(tables.leads.filter((row) => row.company_code === code).map((row) => row.id));
+  tables.offer_versions = tables.offer_versions.filter((row) => !removedLeads.has(row.lead_id));
   for (const table of ['leads', 'contacts', 'actions']) {
     tables[table] = tables[table].filter((row) => row.company_code !== code);
   }
@@ -101,6 +104,7 @@ function runProcedure(name: string, args: Row) {
       const target = tables.leads.find((row) => row.id === args.p_lead_id && row.company_code === args.p_company_code);
       if (!target) return Response.json(false);
       tables.leads = tables.leads.filter((row) => row !== target);
+      tables.offer_versions = tables.offer_versions.filter((row) => row.lead_id !== target.id);
       tables.actions = tables.actions.filter(
         (row) => row.company_code !== target.company_code || row.lead_year !== target.year,
       );
@@ -200,7 +204,9 @@ const localFetch: typeof fetch = async (input, init) => {
     const inserts = table === 'stand_bookings' ? values.map((item) => demoBooking({}, item)) : values;
     if (table === 'stand_bookings' && inserts.some(demoBookingDuplicates))
       return fail('Το stand είναι δεσμευμένο.', '23505');
-    rows = inserts.map((item) => insert(table, item));
+    rows = inserts
+      .filter((item) => table !== 'offer_versions' || !tables.offer_versions.some((row) => row.id === item.id))
+      .map((item) => insert(table, item));
   } else if (method === 'PATCH') {
     const changes = (await request.json()) as Row;
     if (table === 'stand_bookings') {
@@ -210,7 +216,16 @@ const localFetch: typeof fetch = async (input, init) => {
     } else rows.forEach((row) => Object.assign(row, changes));
   } else if (method === 'DELETE') {
     if (table === 'companies') rows.forEach((row) => deleteCompany(row.code));
+    if (table === 'leads') {
+      const removedLeads = new Set(rows.map((row) => row.id));
+      tables.offer_versions = tables.offer_versions.filter((row) => !removedLeads.has(row.lead_id));
+    }
     tables[table] = tables[table].filter((row) => !rows.includes(row));
+  }
+  if (table === 'offer_versions' && method === 'GET') {
+    rows.sort(
+      (a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)),
+    );
   }
   const offset = Number(params.get('offset') ?? 0);
   const limit = Number(params.get('limit') ?? rows.length);

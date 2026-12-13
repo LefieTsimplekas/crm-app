@@ -94,9 +94,13 @@ export function RemoveCompanyItemDialog({
       onSubmit={(event) => void remove(event)}
     >
       <Text size="sm">Πρόκειται να διαγράψετε οριστικά «{item.label}».</Text>
-      {item.table === 'leads' && <Text size="sm">Θα διαγραφεί το lead του {item.year} μαζί με τις ενέργειές του.</Text>}
+      {item.table === 'leads' && (
+        <Text size="sm">Θα διαγραφεί το lead του {item.year} μαζί με τις ενέργειες και το ιστορικό προσφορών του.</Text>
+      )}
       {item.table === 'companies' && (
-        <Alert color="red">Θα διαγραφούν επίσης όλα τα leads, οι ενέργειες και οι επαφές της εταιρείας.</Alert>
+        <Alert color="red">
+          Θα διαγραφούν επίσης όλα τα leads, οι ενέργειες, οι επαφές και το ιστορικό προσφορών της εταιρείας.
+        </Alert>
       )}
       {error && (
         <Alert color="red" role="alert">

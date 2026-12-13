@@ -1,4 +1,5 @@
-import { Alert, Button, Center, Loader } from '@mantine/core';
+import { Alert, Button, Center, Loader, Menu } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useHash } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
@@ -187,15 +188,24 @@ export function App() {
             <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'contact' })}>
               + Επαφή
             </Button>
-            <Button variant="default" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'remove' })}>
-              Διαγραφή
-            </Button>
             <Button variant="default" onClick={() => setDocumentTool('offer')}>
               Οικονομική προσφορά
             </Button>
-            <Button variant="default" disabled={state !== 'ready'} onClick={() => setDocumentTool('import')}>
-              Εισαγωγή από Excel
-            </Button>
+            <Menu position="bottom-start" withinPortal>
+              <Menu.Target>
+                <Button variant="default" rightSection={<IconChevronDown size={16} aria-hidden />}>
+                  Περισσότερα
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item disabled={state !== 'ready'} onClick={() => setDocumentTool('import')}>
+                  Εισαγωγή από Excel
+                </Menu.Item>
+                <Menu.Item color="red" disabled={state !== 'ready'} onClick={() => setCreatingItem({ kind: 'remove' })}>
+                  Διαγραφή
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
           </>
         )
       }

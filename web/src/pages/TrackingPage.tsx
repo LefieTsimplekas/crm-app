@@ -1,8 +1,10 @@
 import {
+  ActionIcon,
   Badge,
   Button,
   Checkbox,
   Collapse,
+  Group,
   NativeSelect,
   Paper,
   Text,
@@ -10,7 +12,7 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { IconChevronDown, IconSearch } from '@tabler/icons-react';
+import { IconChevronDown, IconSearch, IconX } from '@tabler/icons-react';
 import type { CSSProperties } from 'react';
 import { notifications } from '@mantine/notifications';
 import { useId, useMemo, useState } from 'react';
@@ -180,6 +182,53 @@ export function TrackingPage({
     void copyText(out.join('; '), `Αντιγράφηκαν ${out.length} email (χωρισμένα με «;» – για Bcc στο Outlook).`);
   }
 
+  const activeFilters: { key: string; label: string; remove: () => void }[] = [];
+  if (handler !== ALL) activeFilters.push({ key: 'handler', label: handler, remove: () => setHandler(ALL) });
+  if (show !== 'all') {
+    activeFilters.push({
+      key: 'status',
+      label: show === 'open' ? 'Μόνο ανοιχτά' : 'Κλειστά',
+      remove: () => onFiltersChange({ status: 'all' }),
+    });
+  }
+  if (stage) activeFilters.push({ key: 'stage', label: stage, remove: () => onFiltersChange({ stage: '' }) });
+  if (query.trim()) {
+    activeFilters.push({
+      key: 'query',
+      label: `Αναζήτηση: ${query.trim()}`,
+      remove: () => onFiltersChange({ query: '' }),
+    });
+  }
+  if (hall) {
+    activeFilters.push({ key: 'hall', label: halls.get(hall) ?? hall, remove: () => onFiltersChange({ hall: '' }) });
+  }
+  if (missingAmount) {
+    activeFilters.push({
+      key: 'amount',
+      label: 'Χωρίς συμφωνημένο ποσό',
+      remove: () => onFiltersChange({ missingAmount: false }),
+    });
+  }
+  if (withoutNextYearLead) {
+    activeFilters.push({
+      key: 'next-year',
+      label: `Χωρίς lead το ${year + 1}`,
+      remove: () => onFiltersChange({ withoutNextYearLead: false }),
+    });
+  }
+  for (const column of columns) {
+    const values = columnValues[column.key];
+    if (!values?.length || (!column.filterValue && !column.sortValue)) continue;
+    activeFilters.push({
+      key: `column-${column.key}`,
+      label: `${column.label}: ${values.length === 1 ? values[0] || '(Κενό)' : `${values.length} επιλογές`}`,
+      remove: () =>
+        onFiltersChange({
+          columnValues: Object.fromEntries(Object.entries(columnValues).filter(([key]) => key !== column.key)),
+        }),
+    });
+  }
+
   if (state === 'loading' || state === 'idle') return <Loading />;
   if (state === 'error') return <ErrorView message={error} onRetry={() => void store.load()} />;
 
@@ -325,6 +374,32 @@ export function TrackingPage({
           </div>
         </Collapse>
       </Paper>
+
+      <Group gap="xs" role="group" aria-label="Ενεργά φίλτρα">
+        <Badge variant="outline" aria-label={`Χρονιά ${year}`}>
+          {year}
+        </Badge>
+        {activeFilters.map(({ key, label, remove }) => (
+          <Badge
+            key={key}
+            variant="light"
+            classNames={{ root: toolbar.activeFilter, label: toolbar.filterLabel }}
+            rightSection={
+              <ActionIcon
+                size={20}
+                variant="subtle"
+                color="inherit"
+                aria-label={`Αφαίρεση φίλτρου ${label}`}
+                onClick={remove}
+              >
+                <IconX size={13} aria-hidden />
+              </ActionIcon>
+            }
+          >
+            {label}
+          </Badge>
+        ))}
+      </Group>
 
       <div className={classes.kpis} aria-live="polite">
         <Kpi value={k.overdue} label={`Πάνω από ${red} ημ. χωρίς επαφή`} tone="red" />
