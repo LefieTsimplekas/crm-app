@@ -6,6 +6,14 @@ export default defineConfig(({ mode, command }) => {
   const demo = mode === 'demo';
   return {
     base: process.env.VITE_BASE ?? (demo ? '/crm-app/demo/' : '/crm-app/'),
+    server: {
+      proxy: {
+        '/crm-app/api': {
+          target: 'http://127.0.0.1:3000',
+          rewrite: (path) => path.replace(/^\/crm-app/, ''),
+        },
+      },
+    },
     build: demo ? { outDir: 'dist-demo' } : undefined,
     publicDir: demo ? false : undefined,
     resolve: demo
