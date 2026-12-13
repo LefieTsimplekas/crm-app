@@ -31,13 +31,21 @@ import {
   baseLeads,
   kpis,
   trackingRows,
+  trackingYear,
+  trackingYears,
   type TrackingFilter,
   type TrackingRow,
 } from '../domain/tracking';
 import { SavedTrackingViews } from './SavedTrackingViews';
 import classes from './ListViews.module.css';
 import toolbar from './TrackingToolbar.module.css';
-import { DEFAULT_COLUMNS, FIXED_COLUMNS, TRACKING_COLUMNS } from './trackingColumns';
+import {
+  DEFAULT_COLUMNS,
+  FIXED_COLUMNS,
+  PINNED_TRACKING_COLUMN,
+  TRACKING_COLUMNS,
+  selectedTrackingColumns,
+} from './trackingColumns';
 
 const rowBg = { red: 'var(--crm-red-bg)', amber: 'var(--crm-amber-bg)', green: undefined, closed: undefined } as const;
 
@@ -93,13 +101,8 @@ export function TrackingPage({
   const [red] = usePref('red', 21);
   const { status: show, stage, columnValues, query, hall, missingAmount } = filters;
 
-  const years = useMemo(() => {
-    const s = new Set<number>(listValues(data.lists, 'Χρονιά').map(Number).filter(Boolean));
-    derived.leads.forEach((l) => l.year && s.add(l.year));
-    return [...s].sort();
-  }, [data.lists, derived.leads]);
-  const latestWithLeads = derived.leads.reduce((mx, l) => Math.max(mx, l.year), 0);
-  const year = prefYear || latestWithLeads || new Date().getFullYear();
+  const years = useMemo(() => trackingYears(derived.leads, data.lists), [data.lists, derived.leads]);
+  const year = trackingYear(derived.leads, prefYear);
   const canCompareNextYear = years.includes(year + 1);
   const withoutNextYearLead = canCompareNextYear && filters.withoutNextYearLead;
   const handlers = [ALL, NO_HANDLER, ...listValues(data.lists, 'Χειριστής').filter((h) => !h.includes(','))];
@@ -130,39 +133,36 @@ export function TrackingPage({
   const k = kpis(rows, orange, red);
   const columns = useMemo(
     () =>
-      cols
-        .map((c) => TRACKING_COLUMNS.find((x) => x.key === c))
-        .filter((c): c is (typeof TRACKING_COLUMNS)[number] => !!c)
-        .map((c) =>
-          c.key === 'Εταιρεία'
-            ? {
-                ...c,
-                render: (r: TrackingRow) => {
-                  const location = [r.lead.row.hall, r.lead.row.stand].filter(Boolean).join(' · ');
-                  return (
-                    <>
-                      {r.lead.company ? (
-                        <UnstyledButton
-                          className={classes.companyName}
-                          onClick={() => onOpenCompany(r.lead.code, r.lead.year)}
-                        >
-                          {r.lead.companyName}
-                        </UnstyledButton>
-                      ) : (
-                        c.render(r)
-                      )}
-                      {location && (
-                        <Text size="xs" c="dimmed" mt={3}>
-                          <VisuallyHidden>Hall / Stand </VisuallyHidden>
-                          {location}
-                        </Text>
-                      )}
-                    </>
-                  );
-                },
-              }
-            : c,
-        ),
+      selectedTrackingColumns(cols).map((c) =>
+        c.key === 'Εταιρεία'
+          ? {
+              ...c,
+              render: (r: TrackingRow) => {
+                const location = [r.lead.row.hall, r.lead.row.stand].filter(Boolean).join(' · ');
+                return (
+                  <>
+                    {r.lead.company ? (
+                      <UnstyledButton
+                        className={classes.companyName}
+                        onClick={() => onOpenCompany(r.lead.code, r.lead.year)}
+                      >
+                        {r.lead.companyName}
+                      </UnstyledButton>
+                    ) : (
+                      c.render(r)
+                    )}
+                    {location && (
+                      <Text size="xs" c="dimmed" mt={3}>
+                        <VisuallyHidden>Hall / Stand </VisuallyHidden>
+                        {location}
+                      </Text>
+                    )}
+                  </>
+                );
+              },
+            }
+          : c,
+      ),
     [cols, onOpenCompany],
   );
 
@@ -359,7 +359,7 @@ export function TrackingPage({
       ) : (
         <DataTable<TrackingRow>
           id="trk"
-          pinnedColumn="Εταιρεία"
+          pinnedColumn={PINNED_TRACKING_COLUMN}
           caption={`Παρακολούθηση leads ${year}`}
           columns={columns}
           filterState={{ values: columnValues, onChange: (values) => onFiltersChange({ columnValues: values }) }}

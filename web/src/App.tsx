@@ -160,6 +160,8 @@ export function App() {
   const pages = items.flatMap((entry) => ('items' in entry ? entry.items : [entry]));
   const page = pages.find((item) => `#${item.id}` === hash) ?? pages[0];
   const selected = selection?.uid === session.user.id ? selection : null;
+  const activeTrackingFilters =
+    trackingFilters?.uid === session.user.id ? trackingFilters.filters : defaultTrackingTabFilters;
   const openCompany = (code: number, leadYear?: number) => setSelection({ code, leadYear, uid: session.user.id });
 
   return (
@@ -169,6 +171,7 @@ export function App() {
       items={items}
       current={page?.id}
       readOnly={readOnly}
+      trackingFilters={page?.id === 'tracking' ? activeTrackingFilters : undefined}
       onNavigate={(id) => setHash(`#${id}`)}
       onLogout={demo ? undefined : () => void logout()}
       onInstall={demo ? undefined : promptInstall}
@@ -207,7 +210,7 @@ export function App() {
         <Alert>Δεν έχουν οριστεί διαθέσιμες καρτέλες για αυτόν τον λογαριασμό.</Alert>
       ) : page.id === 'tracking' ? (
         <TrackingPage
-          filters={trackingFilters?.uid === session.user.id ? trackingFilters.filters : defaultTrackingTabFilters}
+          filters={activeTrackingFilters}
           onFiltersChange={(changes) =>
             setTrackingFilters((current) => ({
               uid: session.user.id,

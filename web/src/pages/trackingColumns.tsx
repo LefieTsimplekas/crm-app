@@ -1,7 +1,9 @@
 import { Badge, Group, Text } from '@mantine/core';
+import type { Cell } from 'write-excel-file/browser';
 import type { Column } from '../components/DataTable';
 import { Emails } from '../components/Emails';
 import { countryOf } from '../domain/countries';
+import { excelArea, excelDate } from '../domain/excelExport';
 import { formatDay } from '../domain/text';
 import type { TrackingRow } from '../domain/tracking';
 
@@ -17,14 +19,17 @@ const actionHistory = (row: TrackingRow) =>
     .join('\n');
 
 const text = (v: unknown) => String(v ?? '');
+type TrackingColumn = Column<TrackingRow> & { excelValue: (row: TrackingRow) => Cell };
+
 const col = (
   key: string,
   get: (r: TrackingRow) => string | number | null | undefined,
-  o: Partial<Column<TrackingRow>> = {},
-): Column<TrackingRow> => ({
+  o: Partial<TrackingColumn> = {},
+): TrackingColumn => ({
   key,
   label: key,
   render: (r) => text(get(r)),
+  excelValue: get,
   sortValue: (r) => {
     const v = get(r);
     return v === undefined || v === '' ? null : v;
@@ -33,12 +38,13 @@ const col = (
 });
 
 /** Όλες οι διαθέσιμες στήλες της Παρακολούθησης (ίδια ονόματα με την παλιά έκδοση, για να κρατηθούν οι επιλογές). */
-export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
+export const TRACKING_COLUMNS: TrackingColumn[] = [
   {
     key: 'Κατάσταση',
     label: 'Κατάσταση',
     noWrap: true,
     filterValue: (row) => row.label,
+    excelValue: (row) => row.label,
     sortValue: (r) => (r.lead.open ? (r.days ?? 1e9) : 2e9),
     render: (r) => (
       <Group gap={6} wrap="nowrap">
@@ -83,6 +89,7 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
   col('Τελευταία επαφή', (r) => r.lead.lastDay || null, {
     noWrap: true,
     filterValue: (r) => formatDay(r.lead.lastDay),
+    excelValue: (r) => excelDate(r.lead.lastDay),
     render: (r) => (
       <Text size="sm" fw={r.lead.lastDay ? 600 : 400} c={r.lead.lastDay ? undefined : 'dimmed'}>
         {formatDay(r.lead.lastDay) || 'Καμία επαφή'}
@@ -101,6 +108,7 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
   col('Τ.μ.', (r) => (r.lead.row.sqm === null || r.lead.row.sqm === '' ? null : Number(r.lead.row.sqm)), {
     align: 'right',
     noWrap: true,
+    excelValue: (r) => excelArea(r.lead.row.sqm),
   }),
   col('Χρονιά', (r) => r.lead.year, { align: 'right' }),
   col('Κλάδος', (r) => r.lead.company?.row.sector, { minWidth: 130 }),
@@ -118,6 +126,7 @@ export const TRACKING_COLUMNS: Column<TrackingRow>[] = [
     ...col('Ιστορικό ενεργειών', () => null),
     sortValue: undefined,
     filterValue: actionHistory,
+    excelValue: actionHistory,
     minWidth: 280,
     render: (r) => (
       <Text fz="sm" style={{ whiteSpace: 'pre-line' }}>
@@ -142,3 +151,10 @@ export const DEFAULT_COLUMNS = [
   'Τ.μ.',
 ];
 export const FIXED_COLUMNS = ['Κατάσταση', 'Εταιρεία'];
+export const PINNED_TRACKING_COLUMN = 'Εταιρεία';
+
+export function selectedTrackingColumns(keys: string[]) {
+  return keys
+    .map((key) => TRACKING_COLUMNS.find((column) => column.key === key))
+    .filter((column) => column !== undefined);
+}

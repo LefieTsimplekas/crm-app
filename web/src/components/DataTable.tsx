@@ -10,7 +10,14 @@ import {
   type ReactNode,
 } from 'react';
 import { usePref } from '../data/prefs';
-import { columnValue, filterTableRows, type ColumnValues, type FilterColumn } from '../domain/columnFilters';
+import {
+  columnValue,
+  filterTableRows,
+  pinTableColumn,
+  sortTableRows,
+  type ColumnValues,
+  type FilterColumn,
+} from '../domain/columnFilters';
 import { ColumnFilter } from './ColumnFilter';
 import classes from './DataTable.module.css';
 import { HorizontalTableScroll } from './HorizontalTableScroll';
@@ -37,8 +44,6 @@ interface Props<T> {
   /** στήλη στην αρχή κάθε γραμμής (π.χ. κουμπιά), χωρίς ταξινόμηση */
   leading?: { label: string; render: (row: T) => ReactNode };
 }
-const collator = new Intl.Collator('el', { numeric: true, sensitivity: 'base' });
-
 /** Πίνακας με ταξινόμηση (κλικ στον τίτλο) και αλλαγή πλάτους (σύρσιμο ή βελάκια στην άκρη του τίτλου). */
 export function DataTable<T>({
   id,
@@ -53,9 +58,10 @@ export function DataTable<T>({
   filterState,
   pagination,
 }: Props<T>) {
-  const pinned = columns.find((column) => column.key === pinnedColumn);
-  const remainingColumns = pinned ? columns.filter((column) => column !== pinned) : columns;
-  const displayColumns = [...(pinned ? [pinned] : []), ...(leading ? [null] : []), ...remainingColumns];
+  const orderedColumns = pinTableColumn(columns, pinnedColumn);
+  const pinned = orderedColumns[0]?.key === pinnedColumn ? orderedColumns[0] : undefined;
+  const displayColumns: (Column<T> | null)[] = [...orderedColumns];
+  if (leading) displayColumns.splice(pinned ? 1 : 0, 0, null);
   const [localValues, setLocalValues] = useState<ColumnValues>({});
   const values = filterState?.values ?? localValues;
   const setValues = filterState?.onChange ?? setLocalValues;
@@ -69,21 +75,7 @@ export function DataTable<T>({
   const saved = widths[id] ?? {};
   const widthOf = (k: string) => dragW[k] ?? saved[k];
 
-  const sorted = useMemo(() => {
-    const col = sort && columns.find((c) => c.key === sort.key);
-    if (!col?.sortValue) return filtered;
-    const val = col.sortValue;
-    return filtered
-      .map((r, i) => ({ r, i, v: val(r) }))
-      .sort((a, b) => {
-        if (a.v === null || a.v === '') return b.v === null || b.v === '' ? a.i - b.i : 1;
-        if (b.v === null || b.v === '') return -1;
-        const c =
-          typeof a.v === 'number' && typeof b.v === 'number' ? a.v - b.v : collator.compare(String(a.v), String(b.v));
-        return c * sort.dir || a.i - b.i;
-      })
-      .map((x) => x.r);
-  }, [filtered, columns, sort]);
+  const sorted = useMemo(() => sortTableRows(filtered, columns, sort), [filtered, columns, sort]);
   const totalPages = pagination ? Math.ceil(sorted.length / pagination.size) : 1;
   const page = pagination ? Math.min(pagination.page, Math.max(totalPages, 1)) : 1;
   const offset = pagination ? (page - 1) * pagination.size : 0;

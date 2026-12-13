@@ -32,10 +32,12 @@ export function bookingLabel(booking: StandBooking, today = todayDay()) {
   return dayFromISO(booking.expires_on) < today ? 'Κράτηση που έληξε' : 'Σε κράτηση';
 }
 
+export const confirmedExhibitors = (leads: Lead[], year: number) =>
+  leads.filter((lead) => lead.year === year && lead.won);
+
 export function confirmedRevenue(leads: Lead[], year: number) {
   const halls = new Map<string, { key: string; hall: string; cents: number; count: number; missing: Lead[] }>();
-  for (const lead of leads) {
-    if (lead.year !== year || !lead.won) continue;
+  for (const lead of confirmedExhibitors(leads, year)) {
     const hall = lead.row.hall?.trim() || 'Χωρίς περίπτερο';
     const key = hallKey(hall);
     const group = halls.get(key) ?? { key, hall, cents: 0, count: 0, missing: [] };

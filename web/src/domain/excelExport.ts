@@ -1,6 +1,15 @@
 import type { Cell } from 'write-excel-file/browser';
+import {
+  filterTableRows,
+  pinTableColumn,
+  sortTableRows,
+  type ColumnValues,
+  type FilterColumn,
+  type TableSort,
+} from './columnFilters';
+import { confirmedExhibitors, confirmedRevenue } from './stands';
 import { formatDay } from './text';
-import type { Dataset, Derived } from './types';
+import type { Dataset, Derived, Lead } from './types';
 
 type ExcelColumn<T> = [header: string, value: (row: T) => Cell];
 
@@ -13,12 +22,86 @@ function sheet<T>(name: string, rows: Iterable<T>, columns: ExcelColumn<T>[]) {
   };
 }
 
-const excelDate = (day: number) => (day ? new Date(day * 86_400_000) : null);
+export const excelDate = (day: number) => (day ? new Date(day * 86_400_000) : null);
 
-function excelArea(area: number | string | null) {
+export function excelArea(area: number | string | null) {
   if (area === null || area === '') return null;
   const value = Number(area);
   return Number.isFinite(value) ? value : area;
+}
+
+export function trackingSheets<T>(
+  rows: T[],
+  columns: (FilterColumn<T> & { label: string; excelValue: (row: T) => Cell })[],
+  values: ColumnValues,
+  pinnedColumn: string,
+  sort?: TableSort,
+) {
+  const filtered = filterTableRows(rows, columns, values);
+  if (!filtered.length) return [];
+  return [
+    sheet(
+      'Παρακολούθηση',
+      sortTableRows(filtered, columns, sort),
+      pinTableColumn(columns, pinnedColumn).map((column) => [column.label, column.excelValue]),
+    ),
+  ];
+}
+
+const standColumns: ExcelColumn<Lead>[] = [
+  ['Εταιρεία', (lead) => lead.companyName],
+  ['Χρονιά', (lead) => lead.year],
+  ['Περίπτερο', (lead) => lead.row.hall],
+  ['Αριθμός Stand', (lead) => lead.row.stand],
+  ['Τ.μ.', (lead) => excelArea(lead.row.sqm)],
+];
+
+export function exhibitorSheets(leads: Lead[], year: number) {
+  const exhibitors = confirmedExhibitors(leads, year);
+  if (!exhibitors.length) return [];
+  return [
+    sheet('Επιβεβαιωμένοι εκθέτες', exhibitors, [
+      ...standColumns,
+      ['Κύρια επαφή', (lead) => lead.company?.person],
+      ['Τηλέφωνο', (lead) => lead.company?.phone],
+      ['Email', (lead) => lead.company?.email],
+    ]),
+  ];
+}
+
+export function hallRevenueSheets(leads: Lead[], year: number) {
+  const halls = confirmedRevenue(leads, year);
+  if (!halls.length) return [];
+  const summary = halls.map(({ hall, cents, count, missing }) => ({ hall, cents, count, missing: missing.length }));
+  summary.push(
+    summary.reduce(
+      (total, row) => ({
+        hall: 'Σύνολο',
+        cents: total.cents + row.cents,
+        count: total.count + row.count,
+        missing: total.missing + row.missing,
+      }),
+      { hall: 'Σύνολο', cents: 0, count: 0, missing: 0 },
+    ),
+  );
+  const amountLabel = 'Συμφωνημένο ποσό (€ χωρίς ΦΠΑ)';
+  return [
+    sheet('Σύνοψη ανά περίπτερο', summary, [
+      ['Χρονιά', () => year],
+      ['Περίπτερο', (row) => row.hall],
+      ['Εκθέτες', (row) => row.count],
+      [amountLabel, (row) => ({ value: row.cents / 100, format: '#,##0.00' })],
+      ['Χωρίς συμφωνημένο ποσό', (row) => row.missing],
+    ]),
+    sheet('Ανάλυση ανά εκθέτη', confirmedExhibitors(leads, year), [
+      ...standColumns,
+      [
+        amountLabel,
+        (lead) => (lead.row.agreed_amount == null ? null : { value: lead.row.agreed_amount, format: '#,##0.00' }),
+      ],
+      ['Χωρίς συμφωνημένο ποσό', (lead) => (lead.row.agreed_amount == null ? 'Ναι' : 'Όχι')],
+    ]),
+  ];
 }
 
 export function exportSheets(dataset: Dataset, derived: Derived) {

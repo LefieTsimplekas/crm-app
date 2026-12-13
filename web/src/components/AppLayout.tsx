@@ -1,6 +1,7 @@
 import { Badge, Button, Menu, Title, UnstyledButton } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import type { TrackingTabFilters } from '../pages/TrackingPage';
 import classes from './AppLayout.module.css';
 import { ExportExcelButton } from './ExportExcelButton';
 
@@ -16,6 +17,7 @@ interface Props {
   items: NavEntry[];
   current?: string;
   readOnly: boolean;
+  trackingFilters?: TrackingTabFilters;
   onNavigate: (id: string) => void;
   onLogout?: () => void;
   onInstall?: () => void;
@@ -29,6 +31,7 @@ export function AppLayout({
   items,
   current,
   readOnly,
+  trackingFilters,
   onNavigate,
   onLogout,
   onInstall,
@@ -57,7 +60,11 @@ export function AppLayout({
                 Εγκατάσταση εφαρμογής
               </Button>
             )}
-            {readOnly ? <Badge variant="light">Μόνο ανάγνωση</Badge> : <ExportExcelButton />}
+            {readOnly ? (
+              <Badge variant="light">Μόνο ανάγνωση</Badge>
+            ) : (
+              <ExportExcelButton trackingFilters={trackingFilters} />
+            )}
             {onLogout && (
               <Button variant="outline" onClick={onLogout}>
                 Αποσύνδεση
