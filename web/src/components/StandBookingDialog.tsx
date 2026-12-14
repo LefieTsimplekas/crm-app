@@ -1,8 +1,10 @@
-import { Alert, NativeSelect, SimpleGrid, Text, TextInput } from '@mantine/core';
+import { Alert, Autocomplete, NativeSelect, SimpleGrid, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useStandBookings } from '../data/standBookings';
 import { supabase } from '../data/supabase';
 import { store } from '../data/store';
+import { useData } from '../data/useData';
+import { listValues } from '../domain/derive';
 import { bookingLabel, hallKey, standKey, standNames, type StandBooking } from '../domain/stands';
 import { dayFromISO, formatDay } from '../domain/text';
 import type { LeadRow } from '../domain/types';
@@ -46,10 +48,17 @@ async function bookingConflict(lead: LeadRow, hall: string, stand: string) {
   }
 }
 
-export function StandBookingDialog({ lead, onClose, onSaved }: Props) {
+export function StandBookingDialog({
+  lead,
+  initialSelection,
+  onClose,
+  onSaved,
+}: Props & { initialSelection?: string }) {
   const { state, refresh } = useStandBookings({ year: lead.year, leadId: lead.id });
-  const [selected, setSelected] = useState('');
-  if (state.status !== 'ready') {
+  const [selected, setSelected] = useState(initialSelection ?? '');
+  const booking = state.status === 'ready' ? state.rows.find((row) => String(row.id) === selected) : undefined;
+  const missing = state.status === 'ready' && !!selected && !booking;
+  if (state.status !== 'ready' || missing) {
     return (
       <CompanyFormDialog
         title="Κράτηση stand"
@@ -61,19 +70,21 @@ export function StandBookingDialog({ lead, onClose, onSaved }: Props) {
       >
         {state.status === 'loading' ? (
           <Loading />
+        ) : missing ? (
+          <Alert>Ο χώρος αποδεσμεύτηκε. Κλείσε το παράθυρο για να δεις τους ενεργούς χώρους.</Alert>
         ) : (
           <ErrorView message="Δεν φορτώθηκαν οι κρατήσεις." onRetry={refresh} />
         )}
       </CompanyFormDialog>
     );
   }
-  const booking = state.rows.find((row) => String(row.id) === selected);
   return (
     <BookingEditor
       key={booking?.id ?? 'new'}
       lead={lead}
       booking={booking}
       bookings={state.rows}
+      prefillStand={initialSelection === undefined}
       selected={selected}
       onSelect={setSelected}
       onClose={onClose}
@@ -86,11 +97,20 @@ function BookingEditor({
   lead,
   booking,
   bookings,
+  prefillStand,
   selected,
   onSelect,
   onClose,
   onSaved,
-}: Props & { booking?: StandBooking; bookings: StandBooking[]; selected: string; onSelect: (id: string) => void }) {
+}: Props & {
+  booking?: StandBooking;
+  bookings: StandBooking[];
+  prefillStand: boolean;
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
+  const { data } = useData();
+  const halls = [...new Set(listValues(data.lists, 'Hall'))].filter(Boolean);
   const existingStands = standNames(lead.stand);
   const [status, setStatus] = useState<StandBooking['status']>(booking?.status ?? 'held');
   const [pending, setPending] = useState(false);
@@ -173,9 +193,11 @@ function BookingEditor({
       ) : (
         <>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <TextInput
+            <Autocomplete
               name="hall"
               label="Περίπτερο"
+              data={halls}
+              comboboxProps={{ withinPortal: false }}
               required
               maxLength={100}
               defaultValue={booking?.hall ?? lead.hall ?? ''}
@@ -187,7 +209,7 @@ function BookingEditor({
               required
               maxLength={50}
               description="Ένα stand ανά καταχώριση."
-              defaultValue={booking?.stand ?? (existingStands.length === 1 ? existingStands[0] : '')}
+              defaultValue={booking?.stand ?? (prefillStand && existingStands.length === 1 ? existingStands[0] : '')}
               disabled={pending}
             />
           </SimpleGrid>
