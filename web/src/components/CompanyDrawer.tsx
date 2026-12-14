@@ -1,4 +1,5 @@
-import { Anchor, Badge, Button, Drawer, Group, Paper, Text } from '@mantine/core';
+import { Anchor, Badge, Button, Drawer, Group, Menu, Paper, Text } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { notifications } from '@mantine/notifications';
 import { useCompanyCardLayout } from '../data/prefs';
@@ -133,72 +134,72 @@ export function CompanyDrawer({
                 {company && <span className={classes.code}>Κωδ. {company.code}</span>}
                 {company?.name ?? 'Καρτέλα εταιρείας'}
               </Drawer.Title>
-              {company && (
-                <Button
-                  size="compact-sm"
-                  variant="outline"
-                  className={classes.outlineAction}
-                  onClick={() => setLayoutOwner(userId)}
-                >
-                  Εξατομίκευση καρτέλας
-                </Button>
-              )}
-              {company && !readOnly && (
-                <Group gap="xs" className={classes.drawerActions}>
-                  <Button
-                    size="compact-sm"
-                    variant="outline"
-                    className={classes.outlineAction}
-                    onClick={() => setEditing({ code: company.code, kind: 'lead' })}
-                  >
-                    + Lead νέας χρονιάς
-                  </Button>
-                  <Button
-                    size="compact-sm"
-                    variant="outline"
-                    className={classes.outlineAction}
-                    onClick={() => setEditing({ code: company.code, kind: 'contact' })}
-                  >
-                    + Επαφή
-                  </Button>
-                  <Button
-                    size="compact-sm"
-                    variant="outline"
-                    className={classes.outlineAction}
-                    onClick={() => setEditing({ code: company.code, kind: 'rename' })}
-                  >
-                    Μετονομασία
-                  </Button>
-                  {import.meta.env.MODE !== 'demo' && (
-                    <Button
-                      size="compact-sm"
-                      variant="outline"
-                      className={classes.outlineAction}
-                      onClick={() => setEditing({ code: company.code, kind: 'merge' })}
-                    >
-                      Συγχώνευση
-                    </Button>
-                  )}
-                  <Button
-                    size="compact-sm"
-                    variant="outline"
-                    className={classes.outlineAction}
-                    onClick={() =>
-                      setEditing({
-                        code: company.code,
-                        kind: 'remove',
-                        item: { table: 'companies', id: company.code, label: company.name },
-                      })
-                    }
-                  >
-                    Διαγραφή
-                  </Button>
-                </Group>
-              )}
             </div>
             <Drawer.CloseButton aria-label="Κλείσιμο καρτέλας εταιρείας" />
           </Drawer.Header>
           <Drawer.Body>
+            {company && (
+              <Group gap="xs" className={classes.companyActions} role="group" aria-label="Ενέργειες εταιρείας">
+                {!readOnly && (
+                  <>
+                    <Button
+                      size="compact-sm"
+                      variant="default"
+                      onClick={() => setEditing({ code: company.code, kind: 'lead' })}
+                    >
+                      + Lead νέας χρονιάς
+                    </Button>
+                    <Button
+                      size="compact-sm"
+                      variant="default"
+                      onClick={() => setEditing({ code: company.code, kind: 'contact' })}
+                    >
+                      + Επαφή
+                    </Button>
+                  </>
+                )}
+                <Menu position="bottom-end" withinPortal={false}>
+                  <Menu.Target>
+                    <Button
+                      size="compact-sm"
+                      variant="default"
+                      className={classes.companyMenu}
+                      rightSection={<IconChevronDown size={14} aria-hidden />}
+                    >
+                      Περισσότερα εταιρείας
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item onClick={() => setLayoutOwner(userId)}>Εξατομίκευση καρτέλας</Menu.Item>
+                    {!readOnly && (
+                      <>
+                        <Menu.Item onClick={() => setEditing({ code: company.code, kind: 'rename' })}>
+                          Μετονομασία
+                        </Menu.Item>
+                        {import.meta.env.MODE !== 'demo' && (
+                          <Menu.Item onClick={() => setEditing({ code: company.code, kind: 'merge' })}>
+                            Συγχώνευση
+                          </Menu.Item>
+                        )}
+                        <Menu.Divider />
+                        <Menu.Item
+                          color="red"
+                          onClick={() =>
+                            setEditing({
+                              code: company.code,
+                              kind: 'remove',
+                              item: { table: 'companies', id: company.code, label: company.name },
+                            })
+                          }
+                        >
+                          Διαγραφή
+                        </Menu.Item>
+                      </>
+                    )}
+                  </Menu.Dropdown>
+                </Menu>
+              </Group>
+            )}
             {company && (
               <Paper component="section" withBorder radius="md" p="sm" mb="md" aria-label="Σύνοψη lead">
                 <Text component="h3" fw={700} size="md" mb="xs">
@@ -314,64 +315,6 @@ export function CompanyDrawer({
                             <span className={classes.dot} data-open={lead.open} />
                             {lead.stage || '—'}
                           </span>
-                          {!readOnly && (
-                            <>
-                              <Button
-                                ml="auto"
-                                variant="default"
-                                size="compact-sm"
-                                onClick={() => setEditing({ code: company.code, kind: 'action', year: lead.year })}
-                              >
-                                + Ενέργεια
-                              </Button>
-                              <Button
-                                variant="default"
-                                size="compact-xs"
-                                aria-label={`Προσφορά lead ${lead.year}`}
-                                onClick={() => setEditing({ code: company.code, kind: 'offer', lead: lead.row })}
-                              >
-                                Προσφορά
-                              </Button>
-                              <Button
-                                variant="default"
-                                size="compact-sm"
-                                aria-label={`Κράτηση stand lead ${lead.year}`}
-                                onClick={() => setEditing({ code: company.code, kind: 'booking', lead: lead.row })}
-                              >
-                                Κράτηση stand
-                              </Button>
-                              <Button
-                                variant="default"
-                                size="compact-sm"
-                                aria-label={`Επεξεργασία lead ${lead.year}`}
-                                onClick={() => setEditing({ code: company.code, kind: 'lead', lead: lead.row })}
-                              >
-                                Επεξεργασία
-                              </Button>
-                              <Button
-                                variant="default"
-                                size="compact-sm"
-                                aria-label={`Διαγραφή lead ${lead.year}`}
-                                onClick={() =>
-                                  setEditing({
-                                    code: company.code,
-                                    kind: 'remove',
-                                    item: { table: 'leads', id: lead.id, label: company.name, year: lead.year },
-                                  })
-                                }
-                              >
-                                Διαγραφή
-                              </Button>
-                            </>
-                          )}
-                          <Button
-                            variant="default"
-                            size="compact-sm"
-                            aria-label={`Ιστορικό προσφορών lead ${lead.year}`}
-                            onClick={() => setHistory({ code: company.code, leadId: lead.id })}
-                          >
-                            Ιστορικό προσφορών
-                          </Button>
                         </div>
                         <dl className={classes.grid}>
                           {orderedFields(
@@ -393,6 +336,80 @@ export function CompanyDrawer({
                             ['Σημειώσεις', 'Αρχικά σχόλια List'],
                           )}
                         </dl>
+                        <div
+                          className={classes.leadActions}
+                          data-read-only={readOnly || undefined}
+                          role="group"
+                          aria-label={`Ενέργειες lead ${lead.year}`}
+                        >
+                          {!readOnly && (
+                            <Button
+                              variant="light"
+                              size="compact-sm"
+                              aria-label={`Προσφορά lead ${lead.year}`}
+                              onClick={() => setEditing({ code: company.code, kind: 'offer', lead: lead.row })}
+                            >
+                              Προσφορά
+                            </Button>
+                          )}
+                          <Button
+                            variant="default"
+                            size="compact-sm"
+                            aria-label={`Ιστορικό προσφορών lead ${lead.year}`}
+                            onClick={() => setHistory({ code: company.code, leadId: lead.id })}
+                          >
+                            Ιστορικό προσφορών
+                          </Button>
+                          {!readOnly && (
+                            <>
+                              <Button
+                                variant="default"
+                                size="compact-sm"
+                                aria-label={`Κράτηση stand lead ${lead.year}`}
+                                onClick={() => setEditing({ code: company.code, kind: 'booking', lead: lead.row })}
+                              >
+                                Κράτηση stand
+                              </Button>
+                              <Menu position="bottom-end" withinPortal={false}>
+                                <Menu.Target>
+                                  <Button
+                                    variant="default"
+                                    size="compact-sm"
+                                    aria-label={`Περισσότερα lead ${lead.year}`}
+                                    rightSection={<IconChevronDown size={14} aria-hidden />}
+                                  >
+                                    Περισσότερα
+                                  </Button>
+                                </Menu.Target>
+                                <Menu.Dropdown>
+                                  <Menu.Item
+                                    onClick={() => setEditing({ code: company.code, kind: 'action', year: lead.year })}
+                                  >
+                                    + Ενέργεια
+                                  </Menu.Item>
+                                  <Menu.Item
+                                    onClick={() => setEditing({ code: company.code, kind: 'lead', lead: lead.row })}
+                                  >
+                                    Επεξεργασία
+                                  </Menu.Item>
+                                  <Menu.Divider />
+                                  <Menu.Item
+                                    color="red"
+                                    onClick={() =>
+                                      setEditing({
+                                        code: company.code,
+                                        kind: 'remove',
+                                        item: { table: 'leads', id: lead.id, label: company.name, year: lead.year },
+                                      })
+                                    }
+                                  >
+                                    Διαγραφή lead
+                                  </Menu.Item>
+                                </Menu.Dropdown>
+                              </Menu>
+                            </>
+                          )}
+                        </div>
                       </article>
                     ))}
                   </section>

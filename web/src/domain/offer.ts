@@ -38,6 +38,27 @@ const amount = (value: Amount | undefined) => {
   return Number.isFinite(n) ? Math.max(0, n) : 0;
 };
 
+const indoorKeys = ['s1', 's2', 's3', 's4'] as const;
+const squareMeters = new Intl.NumberFormat('el-GR', { maximumFractionDigits: 3 });
+
+export function offerSpaceLabels({ quantities, subsidizedSqm }: Pick<OfferNumbers, 'quantities' | 'subsidizedSqm'>) {
+  const formatArea = (value: number) => `${squareMeters.format(value)} τ.μ.`;
+  if (subsidizedSqm !== undefined) {
+    const area = amount(subsidizedSqm);
+    return area > 0 ? [formatArea(area)] : [];
+  }
+
+  const labels = indoorKeys.flatMap((key, index) => {
+    const area = amount(quantities?.[key]);
+    return area > 0 ? [`${formatArea(area)} · ${index + 1} όψ.`] : [];
+  });
+  const outdoor = amount(quantities?.outdoor);
+  if (outdoor > 0) labels.push(`${formatArea(outdoor)} υπαίθρ.`);
+  const mini = amount(quantities?.mini);
+  if (mini > 0) labels.push(`${squareMeters.format(mini)} × Mini booth 6 τ.μ.`);
+  return labels;
+}
+
 function spaceDiscountRate(sqm: number) {
   if (sqm >= 100) return 20;
   if (sqm >= 64) return 15;
@@ -63,7 +84,6 @@ export function calculateOffer(offer: OfferNumbers) {
       subsidized && key !== 'booth' ? 0 : amount(offer.prices[key]) * amount(offer.quantities[key]),
     ]),
   ) as Record<Line, number>;
-  const indoorKeys = ['s1', 's2', 's3', 's4'] as const;
   const indoorSpace = indoorKeys.reduce((sum, key) => sum + lines[key], 0);
   const indoorSqm = indoorKeys.reduce((sum, key) => sum + amount(offer.quantities[key]), 0);
   const outdoorSqm = amount(offer.quantities.outdoor);
