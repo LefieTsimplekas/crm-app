@@ -13,7 +13,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { IconBell } from '@tabler/icons-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { followUpsChanged, refreshFollowUps } from '../data/followUps';
 import { supabase } from '../data/supabase';
 import { followUpToday, type FollowUp } from '../domain/followUps';
@@ -34,6 +34,7 @@ export function FollowUpNotifications({
   onOpenCompany: (code: number, year: number) => void;
 }) {
   const [opened, setOpened] = useState(false);
+  const startupChecked = useRef(false);
   const [feed, setFeed] = useState<Feed>({ status: 'loading' });
   const leadById = useMemo(() => new Map(leads.map((lead) => [lead.id, lead])), [leads]);
 
@@ -59,7 +60,12 @@ export function FollowUpNotifications({
           reminders.push(...data);
           if (data.length < 500) break;
         }
-        setFeed({ status: 'ready', reminders, today: followUpToday() });
+        const today = followUpToday();
+        setFeed({ status: 'ready', reminders, today });
+        if (!startupChecked.current) {
+          startupChecked.current = true;
+          if (reminders.some((row) => row.due_on <= today)) setOpened(true);
+        }
       } catch {
         if (!controller.signal.aborted) setFeed({ status: 'error' });
       }
