@@ -1,6 +1,7 @@
-import { Alert, Button, Group, Loader, Modal, Paper, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, Loader, Modal, Paper, Stack, Text } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { supabase } from '../data/supabase';
+import { offerSpaceLabels } from '../domain/offer';
 import type { OfferVersion } from '../domain/offerVersions';
 
 const euros = new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' });
@@ -63,31 +64,43 @@ export function OfferHistory({
           </Alert>
         )}
         {rows?.length === 0 && <Text c="dimmed">Δεν υπάρχουν αποθηκευμένες προσφορές σε αυτή τη σελίδα.</Text>}
-        {rows?.slice(0, pageSize).map((version) => (
-          <Paper withBorder p="sm" key={version.id}>
-            <Group justify="space-between">
-              <div>
-                <Text fw={600}>{version.snapshot.company}</Text>
-                <Text size="sm">
-                  {[version.snapshot.hall, version.snapshot.stand].filter(Boolean).join(' · ') ||
-                    'Χωρίς περίπτερο / stand'}
-                  {' · '}
-                  {euros.format(version.amount)} χωρίς ΦΠΑ
-                </Text>
-                <Text size="sm" c="dimmed">
-                  {date.format(new Date(version.created_at))}
-                  {' · '}
-                  {version.snapshot.subsidizedSqm === undefined ? 'Κανονική' : 'Επιδοτούμενη'}
-                </Text>
-              </div>
-              {onCopy && (
-                <Button variant="light" size="compact-sm" onClick={() => onCopy(version)}>
-                  Άνοιγμα ως νέα έκδοση
-                </Button>
-              )}
-            </Group>
-          </Paper>
-        ))}
+        {rows?.slice(0, pageSize).map((version) => {
+          const spaces = offerSpaceLabels(version.snapshot);
+          return (
+            <Paper withBorder p="sm" key={version.id}>
+              <Group justify="space-between">
+                <div>
+                  <Text fw={600}>{version.snapshot.company}</Text>
+                  <Text size="sm">
+                    {[version.snapshot.hall, version.snapshot.stand].filter(Boolean).join(' · ') ||
+                      'Χωρίς περίπτερο / stand'}
+                    {' · '}
+                    {euros.format(version.amount)} χωρίς ΦΠΑ
+                  </Text>
+                  {spaces.length > 0 && (
+                    <Group gap={4} mt={4}>
+                      {spaces.map((space) => (
+                        <Badge key={space} variant="light" radius="sm" tt="none" fw={600}>
+                          {space}
+                        </Badge>
+                      ))}
+                    </Group>
+                  )}
+                  <Text size="sm" c="dimmed" mt={4}>
+                    {date.format(new Date(version.created_at))}
+                    {' · '}
+                    {version.snapshot.subsidizedSqm === undefined ? 'Κανονική' : 'Επιδοτούμενη'}
+                  </Text>
+                </div>
+                {onCopy && (
+                  <Button variant="light" size="compact-sm" onClick={() => onCopy(version)}>
+                    Άνοιγμα ως νέα έκδοση
+                  </Button>
+                )}
+              </Group>
+            </Paper>
+          );
+        })}
         {(page > 0 || (rows?.length ?? 0) > pageSize) && (
           <Group>
             <Button variant="default" disabled={page === 0 || rows === undefined} onClick={() => setPage(page - 1)}>

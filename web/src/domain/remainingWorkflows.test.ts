@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { companyNameWords, companySimilarity } from './companyNames';
 import { guessImportMapping, readImportFile, sheetColumns } from './excelImport';
-import { calculateOffer } from './offer';
+import { calculateOffer, offerSpaceLabels } from './offer';
 
 describe('εισαγωγή εταιρειών', () => {
   it('διατηρεί εισαγωγικά, κενές γραμμές και μικτούς τίτλους στο CSV', async () => {
@@ -24,6 +24,19 @@ describe('εισαγωγή εταιρειών', () => {
 });
 
 describe('οικονομικές προσφορές', () => {
+  it('εμφανίζει χωριστά τα τ.μ. ανά αριθμό όψεων χωρίς να διπλομετρά την κατασκευή', () => {
+    expect(offerSpaceLabels({ quantities: { s1: 16, s3: '24.5', outdoor: 9, booth: 40.5 } })).toEqual([
+      '16 τ.μ. · 1 όψ.',
+      '24,5 τ.μ. · 3 όψ.',
+      '9 τ.μ. υπαίθρ.',
+    ]);
+  });
+
+  it('χρησιμοποιεί μόνο τα επιδοτούμενα τ.μ. όταν η προσφορά είναι επιδοτούμενη', () => {
+    expect(offerSpaceLabels({ quantities: { s2: 27 }, subsidizedSqm: '24.5' })).toEqual(['24,5 τ.μ.']);
+    expect(offerSpaceLabels({ quantities: { stage: 1, booth: 27 } })).toEqual([]);
+  });
+
   it('χρεώνει 16 τ.μ. με 66 € και τα υπόλοιπα με 91 € χωρίς εκπτώσεις στην επιδοτούμενη προσφορά', () => {
     const offer = calculateOffer({
       prices: { s1: 130, outdoor: 60, booth: 35, stage: 500 },
