@@ -1,10 +1,12 @@
 import { Alert, Collapse, MultiSelect, NativeSelect, Switch, SimpleGrid, Textarea, TextInput } from '@mantine/core';
-import { useState, type SubmitEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
+import { refreshFollowUps } from '../data/followUps';
 import { usePref } from '../data/prefs';
 import { store } from '../data/store';
 import { supabase } from '../data/supabase';
 import { useData } from '../data/useData';
 import { listValues } from '../domain/derive';
+import { followUpToday } from '../domain/followUps';
 import { dayFromISO, handlerParts, todayDay } from '../domain/text';
 import type { ActionRow, Company, LeadRow } from '../domain/types';
 import { CompanyFormDialog } from './CompanyFormDialog';
@@ -42,6 +44,10 @@ export function ActionForm({
   const [description, setDescription] = useState(action?.description ?? '');
   const [updateLead, setUpdateLead] = useState(false);
   const [leadHandlers, setLeadHandlers] = useState<string[]>([]);
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [dueOn, setDueOn] = useState('');
+  const [followUpNote, setFollowUpNote] = useState('');
+  const reminderAttempt = useRef<{ id: string; content: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const selectedLead = company.leads.find((lead) => lead.year === Number(year));
@@ -82,8 +88,42 @@ export function ActionForm({
       description: description.trim(),
       handler: handler || (action ? null : lead?.handler || null),
     };
+    const reminder = !action && reminderEnabled;
+    if (reminder && (!lead || !dueOn || dueOn < followUpToday() || !followUpNote.trim() || !fields.description)) {
+      setError('Συμπλήρωσε περιγραφή, σημείωση υπενθύμισης και ημερομηνία από σήμερα και μετά.');
+      return;
+    }
     setPending(true);
     try {
+      if (reminder && lead) {
+        const content = JSON.stringify([company.code, lead.year, fields, updates, dueOn, followUpNote.trim()]);
+        const id = reminderAttempt.current?.content === content ? reminderAttempt.current.id : crypto.randomUUID();
+        reminderAttempt.current = { id, content };
+        const { data, error } = await supabase.rpc('save_action_with_follow_up', {
+          p_company_code: company.code,
+          p_year: lead.year,
+          p_action: fields,
+          p_updates: updates,
+          p_reminder_id: id,
+          p_due_on: dueOn,
+          p_note: followUpNote.trim(),
+        });
+        const result = data as { lead: LeadRow; action: ActionRow | null } | null;
+        if (error || !result?.lead) {
+          setError(
+            error?.code === 'PGRST202'
+              ? 'Οι υπενθυμίσεις χρειάζονται ενεργοποίηση στη βάση.'
+              : (error?.message ?? 'Η υπενθύμιση δεν αποθηκεύτηκε.'),
+          );
+          return;
+        }
+        store.apply('leads', 'upsert', { ...result.lead });
+        if (result.action) store.apply('actions', 'upsert', { ...result.action });
+        else void store.load();
+        refreshFollowUps();
+        onSaved('Η ενέργεια και η υπενθύμιση αποθηκεύτηκαν.');
+        return;
+      }
       if (hasUpdates && lead && !action) {
         const { data, error } = await supabase.rpc('save_action_with_lead', {
           p_company_code: company.code,
@@ -177,13 +217,41 @@ export function ActionForm({
         data-autofocus
         minRows={3}
         autosize
-        required={!!action || !updateLead}
+        required={!!action || !updateLead || reminderEnabled}
         value={description}
         onChange={(event) => setDescription(event.currentTarget.value)}
         disabled={pending}
       />
       {!action && selectedLead && (
         <>
+          <Switch
+            label="Υπενθύμιση επανεπικοινωνίας"
+            checked={reminderEnabled}
+            onChange={(event) => setReminderEnabled(event.currentTarget.checked)}
+            disabled={pending}
+          />
+          {reminderEnabled && (
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+              <TextInput
+                label="Ημερομηνία υπενθύμισης"
+                type="date"
+                min={followUpToday()}
+                value={dueOn}
+                onChange={(event) => setDueOn(event.currentTarget.value)}
+                required
+                disabled={pending}
+              />
+              <TextInput
+                label="Σημείωση υπενθύμισης"
+                description="Θα είναι ορατή στην ομάδα."
+                maxLength={500}
+                value={followUpNote}
+                onChange={(event) => setFollowUpNote(event.currentTarget.value)}
+                required
+                disabled={pending}
+              />
+            </SimpleGrid>
+          )}
           <Switch
             label="Ενημέρωση lead"
             checked={updateLead}
