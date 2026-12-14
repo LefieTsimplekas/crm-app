@@ -24,6 +24,7 @@ interface Props {
   onLogout?: () => void;
   onInstall?: () => void;
   toolbar: ReactNode;
+  notifications?: ReactNode;
   children: ReactNode;
 }
 
@@ -39,6 +40,7 @@ export function AppLayout({
   onLogout,
   onInstall,
   toolbar,
+  notifications,
   children,
 }: Props) {
   const storageScope = import.meta.env.MODE === 'demo' ? 'demo:' : '';
@@ -121,6 +123,7 @@ export function AppLayout({
             ),
           )}
         </nav>
+        {notifications}
         <Tooltip
           label={pin ? 'Απόκρυψη μενού στο σκρολάρισμα' : 'Διατήρηση μενού στο σκρολάρισμα'}
           position="bottom-end"

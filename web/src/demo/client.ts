@@ -16,6 +16,7 @@ const tables: Tables = {
   user_prefs: [],
   stand_bookings: [],
   offer_versions: [],
+  follow_up_reminders: [],
 };
 const database = 'https://crm-demo.invalid';
 const createdAt = () => new Date().toISOString();
@@ -37,6 +38,7 @@ function insert(table: string, values: Row) {
 function deleteCompany(code: unknown) {
   const removedLeads = new Set(tables.leads.filter((row) => row.company_code === code).map((row) => row.id));
   tables.offer_versions = tables.offer_versions.filter((row) => !removedLeads.has(row.lead_id));
+  tables.follow_up_reminders = tables.follow_up_reminders.filter((row) => !removedLeads.has(row.lead_id));
   for (const table of ['leads', 'contacts', 'actions']) {
     tables[table] = tables[table].filter((row) => row.company_code !== code);
   }
@@ -100,11 +102,28 @@ function runProcedure(name: string, args: Row) {
         : null;
       return Response.json({ lead: savedLead, action });
     }
+    case 'save_action_with_follow_up': {
+      const savedLead = lead();
+      if (!savedLead) return fail('Δεν βρέθηκε το lead.');
+      if (tables.follow_up_reminders.some((row) => row.id === args.p_reminder_id))
+        return Response.json({ lead: savedLead, action: null });
+      const action = insert('actions', { ...(args.p_action as Row), company_code: savedLead.company_code });
+      insert('follow_up_reminders', {
+        id: args.p_reminder_id,
+        lead_id: savedLead.id,
+        due_on: args.p_due_on,
+        note: args.p_note,
+        completed_at: null,
+      });
+      Object.assign(savedLead, args.p_updates);
+      return Response.json({ lead: savedLead, action });
+    }
     case 'delete_company_lead': {
       const target = tables.leads.find((row) => row.id === args.p_lead_id && row.company_code === args.p_company_code);
       if (!target) return Response.json(false);
       tables.leads = tables.leads.filter((row) => row !== target);
       tables.offer_versions = tables.offer_versions.filter((row) => row.lead_id !== target.id);
+      tables.follow_up_reminders = tables.follow_up_reminders.filter((row) => row.lead_id !== target.id);
       tables.actions = tables.actions.filter(
         (row) => row.company_code !== target.company_code || row.lead_year !== target.year,
       );
@@ -219,6 +238,7 @@ const localFetch: typeof fetch = async (input, init) => {
     if (table === 'leads') {
       const removedLeads = new Set(rows.map((row) => row.id));
       tables.offer_versions = tables.offer_versions.filter((row) => !removedLeads.has(row.lead_id));
+      tables.follow_up_reminders = tables.follow_up_reminders.filter((row) => !removedLeads.has(row.lead_id));
     }
     tables[table] = tables[table].filter((row) => !rows.includes(row));
   }
@@ -226,6 +246,9 @@ const localFetch: typeof fetch = async (input, init) => {
     rows.sort(
       (a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)),
     );
+  }
+  if (table === 'follow_up_reminders' && method === 'GET') {
+    rows.sort((a, b) => String(a.due_on).localeCompare(String(b.due_on)) || String(a.id).localeCompare(String(b.id)));
   }
   const offset = Number(params.get('offset') ?? 0);
   const limit = Number(params.get('limit') ?? rows.length);

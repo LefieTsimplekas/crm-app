@@ -17,6 +17,7 @@ import { CrmHelpChat } from './components/CrmHelpChat';
 import { CreateCompanyItem, type CompanyItemRequest } from './components/CreateCompanyItem';
 import { ExcelImportDialog } from './components/ExcelImportDialog';
 import { OfferForm } from './components/OfferForm';
+import { FollowUpNotifications } from './components/FollowUpNotifications';
 import { ErrorView } from './components/StateViews';
 import { LeadForm } from './components/LeadForm';
 import { CompaniesPage } from './pages/CompaniesPage';
@@ -149,6 +150,8 @@ export function App() {
 
   const allowedTabs = access.tabs;
   const readOnly = allowedTabs !== null;
+  const canViewFollowUps =
+    allowedTabs === null || ['tracking', 'companies', 'history', 'summary'].some((id) => allowedTabs.includes(id));
   const canSee = ({ id }: NavItem) =>
     allowedTabs === null ||
     id === 'team-files' ||
@@ -177,6 +180,11 @@ export function App() {
       readOnly={readOnly}
       trackingFilters={page?.id === 'tracking' ? activeTrackingFilters : undefined}
       onNavigate={(id) => setHash(`#${id}`)}
+      notifications={
+        canViewFollowUps && (
+          <FollowUpNotifications leads={derived.leads} readOnly={readOnly} onOpenCompany={openCompany} />
+        )
+      }
       onLogout={demo ? undefined : () => void logout()}
       onInstall={demo ? undefined : promptInstall}
       toolbar={
