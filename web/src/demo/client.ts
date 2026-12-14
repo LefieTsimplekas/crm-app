@@ -224,7 +224,11 @@ const localFetch: typeof fetch = async (input, init) => {
     if (table === 'stand_bookings' && inserts.some(demoBookingDuplicates))
       return fail('Το stand είναι δεσμευμένο.', '23505');
     rows = inserts
-      .filter((item) => table !== 'offer_versions' || !tables.offer_versions.some((row) => row.id === item.id))
+      .filter(
+        (item) =>
+          !['offer_versions', 'follow_up_reminders'].includes(table) ||
+          !tables[table].some((row) => row.id === item.id),
+      )
       .map((item) => insert(table, item));
   } else if (method === 'PATCH') {
     const changes = (await request.json()) as Row;

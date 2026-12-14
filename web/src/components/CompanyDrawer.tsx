@@ -11,6 +11,7 @@ import type { OfferVersion } from '../domain/offerVersions';
 import { formatDay } from '../domain/text';
 import type { ActionRow, Company, ContactRow, LeadRow } from '../domain/types';
 import { ActionForm } from './ActionForm';
+import { FollowUpForm } from './FollowUpForm';
 import { CompanyCardLayoutDialog } from './CompanyCardLayoutDialog';
 import { CompanyDetailsForm } from './CompanyDetailsForm';
 import { CompanyFloorPlanDialog } from './CompanyFloorPlanDialog';
@@ -29,6 +30,7 @@ const euros = new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR
 type Editor =
   | { code: number; kind: 'contact'; contact?: ContactRow }
   | { code: number; kind: 'action'; action?: ActionRow; year?: number }
+  | { code: number; kind: 'reminder'; leadId?: number }
   | { code: number; kind: 'booking'; lead: LeadRow }
   | { code: number; kind: 'offer'; lead: LeadRow; version?: OfferVersion }
   | { code: number; kind: 'lead'; lead?: LeadRow }
@@ -155,6 +157,14 @@ export function CompanyDrawer({
                       onClick={() => setEditing({ code: company.code, kind: 'contact' })}
                     >
                       + Επαφή
+                    </Button>
+                    <Button
+                      size="compact-sm"
+                      variant="default"
+                      disabled={!leads.length}
+                      onClick={() => setEditing({ code: company.code, kind: 'reminder', leadId: selectedLead?.id })}
+                    >
+                      + Νέα υπενθύμιση
                     </Button>
                   </>
                 )}
@@ -388,6 +398,13 @@ export function CompanyDrawer({
                                     + Ενέργεια
                                   </Menu.Item>
                                   <Menu.Item
+                                    onClick={() =>
+                                      setEditing({ code: company.code, kind: 'reminder', leadId: lead.id })
+                                    }
+                                  >
+                                    Νέα υπενθύμιση
+                                  </Menu.Item>
+                                  <Menu.Item
                                     onClick={() => setEditing({ code: company.code, kind: 'lead', lead: lead.row })}
                                   >
                                     Επεξεργασία
@@ -520,6 +537,14 @@ export function CompanyDrawer({
           company={company}
           action={activeEditor.action}
           leadYear={activeEditor.year}
+          onClose={closeForm}
+          onSaved={saved}
+        />
+      )}
+      {company && activeEditor?.kind === 'reminder' && (
+        <FollowUpForm
+          company={company}
+          initialLead={leads.find((lead) => lead.id === activeEditor.leadId)}
           onClose={closeForm}
           onSaved={saved}
         />
