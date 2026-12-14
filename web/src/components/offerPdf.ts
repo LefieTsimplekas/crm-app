@@ -103,23 +103,30 @@ export async function saveOfferPdf(article: HTMLElement, filename: string) {
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return false;
-      if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
+      // A browser can expose the picker while denying it in the current window.
     }
   }
+
   const pdf = await createOfferPdf(snapshot, filename);
   if (handle) {
-    const writable = await handle.createWritable();
-    await writable.write(pdf);
-    await writable.close();
-  } else {
-    const url = URL.createObjectURL(pdf);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    let writable: FileSystemWritableFileStream | undefined;
+    try {
+      writable = await handle.createWritable();
+      await writable.write(pdf);
+      await writable.close();
+      return true;
+    } catch {
+      await writable?.abort().catch(() => undefined);
+    }
   }
+
+  const url = URL.createObjectURL(pdf);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   return true;
 }
