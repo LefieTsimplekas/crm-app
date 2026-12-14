@@ -2,7 +2,7 @@ import { Alert, Button, Center, Loader, Menu } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useHash } from '@mantine/hooks';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useInstallPrompt } from './components/useInstallPrompt';
 import { LoginPage } from './auth/LoginPage';
 import { useCrmAccess } from './auth/useCrmAccess';
@@ -218,51 +218,53 @@ export function App() {
           Οι εταιρείες και οι επαφές είναι φανταστικές. Οι αλλαγές στις εγγραφές χάνονται με την ανανέωση.
         </Alert>
       )}
-      {!readOnly && <FloorplanReformerPage key={session.user.id} active={page?.id === 'floorplan-reformer'} />}
-      {!page ? (
-        <Alert>Δεν έχουν οριστεί διαθέσιμες καρτέλες για αυτόν τον λογαριασμό.</Alert>
-      ) : page.id === 'tracking' ? (
-        <TrackingPage
-          filters={activeTrackingFilters}
-          onFiltersChange={(changes) =>
-            setTrackingFilters((current) => ({
-              uid: session.user.id,
-              filters: {
-                ...(current?.uid === session.user.id ? current.filters : defaultTrackingTabFilters),
-                ...changes,
-              },
-            }))
-          }
-          onOpenCompany={openCompany}
-          onQuickAction={
-            readOnly ? undefined : (companyCode, year) => setCreatingItem({ kind: 'action', companyCode, year })
-          }
-        />
-      ) : page.id === 'companies' ? (
-        <CompaniesPage onOpen={openCompany} />
-      ) : page.id === 'stand-bookings' ? (
-        <StandBookingsPage onOpenCompany={openCompany} revision={bookingRevision} readOnly={readOnly} />
-      ) : page.id === 'history' ? (
-        <HistoryPage onOpenCompany={openCompany} />
-      ) : page.id === 'summary' ? (
-        <SummaryPage onOpenCompany={openCompany} />
-      ) : page.id === 'report' ? (
-        <ReportPage email={session.user.email ?? ''} readOnly={readOnly} />
-      ) : page.id === 'floor-plans' ? (
-        demo ? (
-          <DemoFloorPlans />
+      {!readOnly && <FloorplanReformerPage active={page?.id === 'floorplan-reformer'} />}
+      <Fragment key={page?.id}>
+        {!page ? (
+          <Alert>Δεν έχουν οριστεί διαθέσιμες καρτέλες για αυτόν τον λογαριασμό.</Alert>
+        ) : page.id === 'tracking' ? (
+          <TrackingPage
+            filters={activeTrackingFilters}
+            onFiltersChange={(changes) =>
+              setTrackingFilters((current) => ({
+                uid: session.user.id,
+                filters: {
+                  ...(current?.uid === session.user.id ? current.filters : defaultTrackingTabFilters),
+                  ...changes,
+                },
+              }))
+            }
+            onOpenCompany={openCompany}
+            onQuickAction={
+              readOnly ? undefined : (companyCode, year) => setCreatingItem({ kind: 'action', companyCode, year })
+            }
+          />
+        ) : page.id === 'companies' ? (
+          <CompaniesPage onOpen={openCompany} />
+        ) : page.id === 'stand-bookings' ? (
+          <StandBookingsPage onOpenCompany={openCompany} revision={bookingRevision} readOnly={readOnly} />
+        ) : page.id === 'history' ? (
+          <HistoryPage onOpenCompany={openCompany} />
+        ) : page.id === 'summary' ? (
+          <SummaryPage onOpenCompany={openCompany} />
+        ) : page.id === 'report' ? (
+          <ReportPage email={session.user.email ?? ''} readOnly={readOnly} />
+        ) : page.id === 'floor-plans' ? (
+          demo ? (
+            <DemoFloorPlans />
+          ) : (
+            <FloorPlansPage />
+          )
+        ) : page.id === 'floorplan-reformer' ? null : page.id === 'team-files' ? (
+          <TeamFilesPage readOnly={readOnly} />
+        ) : page.id === 'settings' ? (
+          <SettingsPage userId={session.user.id} />
         ) : (
-          <FloorPlansPage key={session.user.id} />
-        )
-      ) : page.id === 'floorplan-reformer' ? null : page.id === 'team-files' ? (
-        <TeamFilesPage key={session.user.id} readOnly={readOnly} />
-      ) : page.id === 'settings' ? (
-        <SettingsPage userId={session.user.id} />
-      ) : (
-        <HelpPage />
-      )}
+          <HelpPage />
+        )}
+      </Fragment>
       {!readOnly && documentTool === 'offer' && (
-        <OfferForm key={session.user.id} userId={session.user.id} seed={{}} onClose={() => setDocumentTool(null)} />
+        <OfferForm userId={session.user.id} seed={{}} onClose={() => setDocumentTool(null)} />
       )}
       {!readOnly && documentTool === 'import' && <ExcelImportDialog onClose={() => setDocumentTool(null)} />}
       {!readOnly && creatingLead && (
@@ -285,7 +287,7 @@ export function App() {
           }}
         />
       )}
-      <CrmHelpChat key={session.user.id} readOnly={readOnly} />
+      <CrmHelpChat readOnly={readOnly} />
       <CompanyDrawer
         userId={session.user.id}
         readOnly={readOnly}
