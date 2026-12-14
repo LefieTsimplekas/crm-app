@@ -9,6 +9,7 @@ export function CompanyFormDialog({
   submitDisabled = false,
   danger = false,
   wide = false,
+  suspended = false,
   onClose,
   onSubmit,
   children,
@@ -19,6 +20,7 @@ export function CompanyFormDialog({
   submitDisabled?: boolean;
   danger?: boolean;
   wide?: boolean;
+  suspended?: boolean;
   onClose: () => void;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   children: ReactNode;
@@ -27,7 +29,7 @@ export function CompanyFormDialog({
     <Modal
       opened
       onClose={() => {
-        if (!pending) onClose();
+        if (!pending && !suspended) onClose();
       }}
       title={title}
       size={wide ? 1180 : 720}
@@ -35,8 +37,9 @@ export function CompanyFormDialog({
       radius="lg"
       overlayProps={{ color: '#051410', backgroundOpacity: 0.5 }}
       closeOnClickOutside={false}
-      closeOnEscape={!pending}
-      closeButtonProps={{ 'aria-label': 'Κλείσιμο φόρμας', disabled: pending }}
+      trapFocus={!suspended}
+      closeOnEscape={!pending && !suspended}
+      closeButtonProps={{ 'aria-label': 'Κλείσιμο φόρμας', disabled: pending || suspended }}
       classNames={{
         inner: classes.inner,
         content: classes.content,
@@ -55,12 +58,17 @@ export function CompanyFormDialog({
             type="button"
             variant="default"
             onClick={onClose}
-            disabled={pending}
+            disabled={pending || suspended}
             data-autofocus={danger || undefined}
           >
             Άκυρο
           </Button>
-          <Button type="submit" loading={pending} disabled={submitDisabled} color={danger ? 'red' : undefined}>
+          <Button
+            type="submit"
+            loading={pending}
+            disabled={submitDisabled || suspended}
+            color={danger ? 'red' : undefined}
+          >
             {submitLabel}
           </Button>
         </Group>

@@ -565,7 +565,13 @@ export function CompanyDrawer({
         />
       )}
       {company && activeEditor?.kind === 'lead' && (
-        <LeadForm company={company} lead={activeEditor.lead} onClose={closeForm} onSaved={saved} />
+        <LeadForm
+          company={company}
+          lead={activeEditor.lead}
+          onClose={closeForm}
+          onSaved={saved}
+          onBookingSaved={onBookingSaved}
+        />
       )}
       {company && (activeEditor?.kind === 'company' || activeEditor?.kind === 'rename') && (
         <CompanyDetailsForm

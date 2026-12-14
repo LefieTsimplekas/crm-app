@@ -1,5 +1,6 @@
 import {
   Alert,
+  Button,
   Checkbox,
   Fieldset,
   Group,
@@ -7,27 +8,33 @@ import {
   NativeSelect,
   Select,
   SimpleGrid,
+  Stack,
+  Text,
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { useState, type SubmitEvent } from 'react';
 import { usePref } from '../data/prefs';
+import { useStandBookings } from '../data/standBookings';
 import { store } from '../data/store';
 import { supabase } from '../data/supabase';
 import { useData } from '../data/useData';
 import { companyWebsite } from '../domain/companyWebsite';
 import { listValues } from '../domain/derive';
-import { handlerParts } from '../domain/text';
+import { bookingLabel } from '../domain/stands';
+import { dayFromISO, formatDay, handlerParts } from '../domain/text';
 import type { ActionRow, Company, CompanyRow, ContactRow, LeadRow } from '../domain/types';
 import { CompanyFormDialog } from './CompanyFormDialog';
 import { FirstLeadActivity, NewCompanyFields } from './NewLeadDetails';
+import { StandBookingDialog } from './StandBookingDialog';
+import { ErrorView, Loading } from './StateViews';
 
 const selectFields = [
   ['source', 'Προέλευση'],
   ['stage', 'Πορεία ενδιαφέροντος'],
   ['sponsor', 'Χορηγία'],
   ['cancel_reason', 'Λόγος ακύρωσης'],
-  ['hall', 'Hall'],
 ] as const;
 
 export function LeadForm({
@@ -35,11 +42,13 @@ export function LeadForm({
   lead,
   onClose,
   onSaved,
+  onBookingSaved,
 }: {
   company?: Company;
   lead?: LeadRow;
   onClose: () => void;
   onSaved: (message: string, companyCode?: number) => void;
+  onBookingSaved?: () => void;
 }) {
   const { data, derived } = useData();
   const [companyMode, setCompanyMode] = useState<'existing' | 'new'>('existing');
@@ -58,6 +67,11 @@ export function LeadForm({
   const defaultYear = [preferredYear, calendarYear, ...years].find((year) => years.includes(year));
   const [handlers, setHandlers] = useState(() => handlerParts(lead?.handler ?? (lead ? '' : me)));
   const [pending, setPending] = useState(false);
+  const [bookingSelection, setBookingSelection] = useState<string>();
+  const { state: bookings, refresh: refreshBookings } = useStandBookings({ year: lead?.year, leadId: lead?.id });
+  const editingSpace = bookingSelection !== undefined;
+  const hall = lead?.hall ?? '';
+  const halls = [...new Set([...listValues(data.lists, 'Hall'), hall])].filter(Boolean);
   const [error, setError] = useState('');
   const handlerOptions = [
     ...new Set([
@@ -69,7 +83,7 @@ export function LeadForm({
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || editingSpace) return;
     setError('');
     const form = new FormData(event.currentTarget);
     const field = (name: string) => String(form.get(name) ?? '').trim() || null;
@@ -216,11 +230,12 @@ export function LeadForm({
     }
   }
 
-  return (
+  const leadDialog = (
     <CompanyFormDialog
       title={bundle ? 'Νέο lead / νέα εταιρεία' : lead ? 'Επεξεργασία lead' : 'Lead νέας χρονιάς'}
       submitLabel="Αποθήκευση"
       pending={pending}
+      suspended={editingSpace}
       onClose={onClose}
       onSubmit={(event) => void save(event)}
     >
@@ -299,7 +314,6 @@ export function LeadForm({
             />
           );
         })}
-        <TextInput label="Αριθμός Stand" name="stand" defaultValue={lead?.stand ?? ''} disabled={pending} />
         <TextInput
           label="Τ.μ."
           name="sqm"
@@ -320,6 +334,67 @@ export function LeadForm({
           disabled={pending}
         />
       </SimpleGrid>
+      <Fieldset legend="Χώροι συμμετοχής" disabled={pending || editingSpace} miw={0}>
+        <Stack gap="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+            <NativeSelect
+              label={lead ? 'Κύριο περίπτερο (Hall)' : 'Hall'}
+              name="hall"
+              data={[{ value: '', label: '—' }, ...halls]}
+              defaultValue={hall}
+            />
+            <TextInput label={lead ? 'Κύριο stand' : 'Αριθμός Stand'} name="stand" defaultValue={lead?.stand ?? ''} />
+          </SimpleGrid>
+          {lead && (
+            <>
+              <Group justify="space-between">
+                <Text fw={600} size="sm">
+                  Κρατήσεις χώρων
+                </Text>
+                <Button type="button" variant="light" size="compact-sm" onClick={() => setBookingSelection('')}>
+                  + Προσθήκη χώρου
+                </Button>
+              </Group>
+              {bookings.status === 'loading' ? (
+                <Loading label="Φόρτωση χώρων…" />
+              ) : bookings.status === 'error' ? (
+                <ErrorView message="Δεν φορτώθηκαν οι κρατήσεις χώρων." onRetry={refreshBookings} />
+              ) : bookings.rows.length ? (
+                <Stack component="ul" gap="xs" m={0} ps="md">
+                  {bookings.rows.map((booking) => (
+                    <li key={booking.id}>
+                      <Group justify="space-between">
+                        <div>
+                          <Text size="sm" fw={600}>
+                            {booking.hall} · {booking.stand}
+                          </Text>
+                          <Text size="xs" c="dimmed">
+                            {bookingLabel(booking)}
+                            {booking.status === 'held' && ` · Λήξη ${formatDay(dayFromISO(booking.expires_on))}`}
+                          </Text>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="default"
+                          size="compact-sm"
+                          aria-label={`Επεξεργασία χώρου ${booking.hall} · ${booking.stand}`}
+                          onClick={() => setBookingSelection(String(booking.id))}
+                        >
+                          Επεξεργασία
+                        </Button>
+                      </Group>
+                    </li>
+                  ))}
+                </Stack>
+              ) : (
+                <Text size="sm" c="dimmed">
+                  Δεν έχουν καταχωριστεί κρατήσεις χώρων.
+                </Text>
+              )}
+            </>
+          )}
+        </Stack>
+      </Fieldset>
       {lead ? (
         <Fieldset legend="Χειριστές" disabled={pending} miw={0}>
           {handlerOptions.length ? (
@@ -368,5 +443,27 @@ export function LeadForm({
         </Alert>
       )}
     </CompanyFormDialog>
+  );
+
+  return (
+    <>
+      {leadDialog}
+      {lead && editingSpace && (
+        <StandBookingDialog
+          lead={lead}
+          initialSelection={bookingSelection}
+          onClose={() => {
+            refreshBookings();
+            setBookingSelection(undefined);
+          }}
+          onSaved={() => {
+            refreshBookings();
+            setBookingSelection(undefined);
+            onBookingSaved?.();
+            notifications.show({ message: 'Η κράτηση χώρου ενημερώθηκε.', color: 'green' });
+          }}
+        />
+      )}
+    </>
   );
 }
