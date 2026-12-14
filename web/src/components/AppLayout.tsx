@@ -1,5 +1,6 @@
-import { Badge, Button, Menu, Title, UnstyledButton } from '@mantine/core';
-import { IconChevronDown } from '@tabler/icons-react';
+import { ActionIcon, Badge, Button, Menu, Title, Tooltip, UnstyledButton } from '@mantine/core';
+import { useLocalStorage } from '@mantine/hooks';
+import { IconChevronDown, IconPin, IconPinnedOff } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { TrackingTabFilters } from '../pages/TrackingPage';
 import classes from './AppLayout.module.css';
@@ -12,6 +13,7 @@ export interface NavItem {
 export type NavEntry = NavItem | (NavItem & { items: NavItem[] });
 
 interface Props {
+  userId: string;
   email: string;
   live: boolean;
   items: NavEntry[];
@@ -26,6 +28,7 @@ interface Props {
 }
 
 export function AppLayout({
+  userId,
   email,
   live,
   items,
@@ -38,6 +41,13 @@ export function AppLayout({
   toolbar,
   children,
 }: Props) {
+  const storageScope = import.meta.env.MODE === 'demo' ? 'demo:' : '';
+  const [pinned, setPinned] = useLocalStorage({
+    key: `leadscrm:${storageScope}pinned-navigation:${userId}`,
+    defaultValue: false,
+    getInitialValueInEffect: false,
+  });
+  const pin = pinned === true;
   return (
     <>
       <header className={classes.header}>
@@ -72,6 +82,8 @@ export function AppLayout({
             )}
           </div>
         </div>
+      </header>
+      <div className={classes.navigation} data-pinned={pin || undefined}>
         <nav aria-label="Κύρια πλοήγηση" className={classes.nav}>
           {items.map((entry) =>
             'items' in entry ? (
@@ -109,12 +121,28 @@ export function AppLayout({
             ),
           )}
         </nav>
-        {!readOnly && (
-          <div className={classes.toolbar} aria-label="Ενέργειες CRM" role="group">
-            {toolbar}
-          </div>
-        )}
-      </header>
+        <Tooltip
+          label={pin ? 'Απόκρυψη μενού στο σκρολάρισμα' : 'Διατήρηση μενού στο σκρολάρισμα'}
+          position="bottom-end"
+          events={{ hover: true, focus: true, touch: false }}
+        >
+          <ActionIcon
+            variant="subtle"
+            className={classes.pin}
+            size={32}
+            aria-label="Σταθερή μπάρα μενού"
+            aria-pressed={pin}
+            onClick={() => setPinned(!pin)}
+          >
+            {pin ? <IconPinnedOff size={18} aria-hidden /> : <IconPin size={18} aria-hidden />}
+          </ActionIcon>
+        </Tooltip>
+      </div>
+      {!readOnly && (
+        <div className={classes.toolbar} aria-label="Ενέργειες CRM" role="group">
+          {toolbar}
+        </div>
+      )}
       <main className={classes.main}>{children}</main>
     </>
   );
