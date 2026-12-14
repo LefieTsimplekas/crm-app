@@ -168,6 +168,8 @@ export function App() {
 
   return (
     <AppLayout
+      key={session.user.id}
+      userId={session.user.id}
       email={session.user.email ?? ''}
       live={live}
       items={items}
