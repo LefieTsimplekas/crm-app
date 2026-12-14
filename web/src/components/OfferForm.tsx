@@ -218,7 +218,7 @@ export function OfferForm({
     } catch (cause) {
       setError(
         action === 'save'
-          ? 'Η αποθήκευση του PDF απέτυχε. Δοκιμάστε ξανά.'
+          ? 'Το PDF δεν αποθηκεύτηκε. Πάτησε «Εκτύπωση» και διάλεξε «Αποθήκευση ως PDF».'
           : cause instanceof Error
             ? cause.message
             : 'Η εκτύπωση δεν ήταν διαθέσιμη.',
