@@ -380,50 +380,41 @@ export function CompanyDrawer({
                               >
                                 Κράτηση stand
                               </Button>
-                              <Menu position="bottom-end" withinPortal={false}>
-                                <Menu.Target>
-                                  <Button
-                                    variant="default"
-                                    size="compact-sm"
-                                    aria-label={`Περισσότερα lead ${lead.year}`}
-                                    rightSection={<IconChevronDown size={14} aria-hidden />}
-                                  >
-                                    Περισσότερα
-                                  </Button>
-                                </Menu.Target>
-                                <Menu.Dropdown>
-                                  <Menu.Item
-                                    onClick={() => setEditing({ code: company.code, kind: 'action', year: lead.year })}
-                                  >
-                                    + Ενέργεια
-                                  </Menu.Item>
-                                  <Menu.Item
-                                    onClick={() =>
-                                      setEditing({ code: company.code, kind: 'reminder', leadId: lead.id })
-                                    }
-                                  >
-                                    Νέα υπενθύμιση
-                                  </Menu.Item>
-                                  <Menu.Item
-                                    onClick={() => setEditing({ code: company.code, kind: 'lead', lead: lead.row })}
-                                  >
-                                    Επεξεργασία
-                                  </Menu.Item>
-                                  <Menu.Divider />
-                                  <Menu.Item
-                                    color="red"
-                                    onClick={() =>
-                                      setEditing({
-                                        code: company.code,
-                                        kind: 'remove',
-                                        item: { table: 'leads', id: lead.id, label: company.name, year: lead.year },
-                                      })
-                                    }
-                                  >
-                                    Διαγραφή lead
-                                  </Menu.Item>
-                                </Menu.Dropdown>
-                              </Menu>
+                              <Button
+                                variant="default"
+                                size="compact-sm"
+                                onClick={() => setEditing({ code: company.code, kind: 'action', year: lead.year })}
+                              >
+                                + Ενέργεια
+                              </Button>
+                              <Button
+                                variant="default"
+                                size="compact-sm"
+                                onClick={() => setEditing({ code: company.code, kind: 'reminder', leadId: lead.id })}
+                              >
+                                Νέα υπενθύμιση
+                              </Button>
+                              <Button
+                                variant="default"
+                                size="compact-sm"
+                                onClick={() => setEditing({ code: company.code, kind: 'lead', lead: lead.row })}
+                              >
+                                Επεξεργασία
+                              </Button>
+                              <Button
+                                variant="light"
+                                color="red"
+                                size="compact-sm"
+                                onClick={() =>
+                                  setEditing({
+                                    code: company.code,
+                                    kind: 'remove',
+                                    item: { table: 'leads', id: lead.id, label: company.name, year: lead.year },
+                                  })
+                                }
+                              >
+                                Διαγραφή lead
+                              </Button>
                             </>
                           )}
                         </div>
